@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.5.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 移除安装应用权限、APK 下载器和安装器，不再请求允许安装未知应用。\n- 保留离线更新说明、手动检查与可选的启动检查。发现新版本后，点击按钮才会打开 GitHub 发布页。\n- 继续使用 v0.5.0 的电脑端和纯信令 Hub，不改变包名、签名或配对方式。",
+    "assets": [
+      {
+        "name": "one2all-0.5.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24038564,
+        "digest": "sha256:7a7627308c79d8101a58683881225d7704b332f5e565373a46087f508e3917d3"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.5.0",
     "draft": false,
     "prerelease": true,
