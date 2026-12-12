@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.7.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 移除 MQTT 方案。跨网络改用免账号 WSS 信令，一次性邀请、双端指纹确认，不提供业务中继。\n- 每对设备使用独立寻址密钥。电脑保存长期授权，断开后重新协商直连；信令不提供全局设备列表。\n- 保留内置和自定义地址。迁移 v3 服务无需重新授权，旧版 MQTT 设备需用新节点重新邀请。已有局域网配对保留。\n- 内置地址需要运营方完成域名解析和公网部署。可先使用局域网或自建 Signal v3。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24158296,
+        "digest": "sha256:b7f1e9f6c51c0eecb137028dadc5e33d4e096a537e5dea47bc42466985a923c1"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.6.2",
     "draft": false,
     "prerelease": true,
