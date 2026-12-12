@@ -1,5 +1,5 @@
 #!/bin/sh
-# Linux, run from a trusted checkout. No changes outside this directory.
+# Linux, trusted checkout only. The optional start action can launch Docker and Certbot.
 set -eu
 umask 077
 cd "$(dirname "$0")"
@@ -19,6 +19,38 @@ mkdir -p private
 chown 0:1883 private
 chmod 0750 private
 case ${1:-} in
+  start)
+    # Explicit bootstrap for the private one2all endpoint only. Never replace
+    # existing users, stop a web server, or request ACME without confirmation.
+    [ $# = 1 ] || { echo 'Usage: setup.sh start' >&2; exit 1; }
+    domain=mqtt.xmszm.top
+    certdir=/etc/letsencrypt/live/$domain
+    command -v openssl >/dev/null || { echo 'Install openssl first.' >&2; exit 1; }
+    docker compose config --quiet
+    if [ ! -s private/fullchain.pem ] || [ ! -s private/privkey.pem ]; then
+      if [ ! -s "$certdir/fullchain.pem" ] || [ ! -s "$certdir/privkey.pem" ]; then
+        command -v certbot >/dev/null || { echo 'Install certbot or supply a certificate using setup.sh cert FULLCHAIN PRIVKEY.' >&2; exit 1; }
+        printf 'Issue a Let’s Encrypt certificate for %s via standalone TCP 80? Type yes to continue: ' "$domain"
+        read -r answer
+        [ "$answer" = yes ] || exit 1
+        certbot certonly --standalone -d "$domain"
+      fi
+      sh setup.sh cert "$certdir/fullchain.pem" "$certdir/privkey.pem"
+    fi
+    openssl x509 -in private/fullchain.pem -checkend 0 -noout
+    openssl x509 -in private/fullchain.pem -checkhost "$domain" -noout | grep -F 'does match certificate' >/dev/null || { echo 'Certificate does not match mqtt.xmszm.top.' >&2; exit 1; }
+    docker compose pull
+    for name in phone pc01; do
+      if [ ! -f private/passwd ] || ! grep -q "^$name:" private/passwd; then
+        printf 'Set a separate MQTT password for %s:\n' "$name"
+        sh setup.sh user "$name"
+      fi
+    done
+    [ -s private/acl ] || { echo 'Missing ACL: run setup.sh user phone to regenerate.' >&2; exit 1; }
+    docker compose up -d
+    docker compose ps
+    echo 'Test from the phone: Settings > Signaling > one2all. Computer username: pc01.'
+    ;;
   cert)
     [ $# = 3 ] && [ -s "$2" ] && [ -s "$3" ] || { echo 'cert /absolute/path/fullchain.pem /absolute/path/privkey.pem' >&2; exit 1; }
     openssl x509 -in "$2" -checkend 0 -noout
@@ -56,6 +88,6 @@ case ${1:-} in
     }' "$temp/passwd" >"$temp/acl"
     for file in passwd acl; do chown 1883:1883 "$temp/$file"; chmod 0600 "$temp/$file"; mv "$temp/$file" "private/$file"; done
     ;;
-  *) echo 'Usage: setup.sh cert FULLCHAIN PRIVKEY | user phone | user pc01 | remove pc01' >&2; exit 1;;
+  *) echo 'Usage: setup.sh start | cert FULLCHAIN PRIVKEY | user phone | user pc01 | remove pc01' >&2; exit 1;;
 esac
 echo 'Files prepared. Start or restart the signal service to apply.'

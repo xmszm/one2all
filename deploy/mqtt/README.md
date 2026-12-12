@@ -2,6 +2,14 @@
 
 这是可选方案。租用兼容的 [MQTT 5 服务](../../docs/mqtt.md)时不需要执行这些步骤。这里用 [Eclipse Mosquitto](https://hub.docker.com/_/eclipse-mosquitto/) 做私有 Broker，支持已有 v0.6.0 节点，不依赖 EMQX、HiveMQ 或 one2all Hub。只处理邀请和直连协商，不提供 SSH、文件或监控中继。
 
+## 固定域名快速部署（仅域名所有者）
+
+1. 将 `mqtt.xmszm.top` 的 `mqtt` 主机记录设为 A → 自有 Linux 服务器公网 IPv4，不走 HTTP CDN。只在正确配置 IPv6 时添加 AAAA。放行 TCP 8883。安装 Docker、Compose、OpenSSL，若无现成证书还需 Certbot 以及公网可达且空闲的 TCP 80 做 HTTP-01 验证。
+2. 在可信的源码目录 `deploy/mqtt` 运行 `sudo sh setup.sh start`。它优先使用 `private/` 里的现有证书，其次读取 `/etc/letsencrypt/live/mqtt.xmszm.top/`。都没有时会先问你是否运行 Certbot。按提示分别设置 `phone`、`pc01` 密码，自动生成主题权限、拉取镜像、启动服务。再次执行不会覆盖已有账号密码。不要同时运行多个安装命令。只在管理员控制的目录执行，不要使用其他用户可写的源码或 `.env`。
+3. 手机 v0.6.2 → **设置 → 信令服务 → one2all**，只填 `phone` 密码，测试并保存。电脑首次执行邀请后用 `pc01` 和电脑专用密码。此处仅预填域名、端口、用户名，不提供凭据或可用性承诺。
+
+已有网站占用 80 时不要停站；使用现有证书管理方式，先运行下方的 `setup.sh cert` 传入对应文件，再执行 `start`。证书续期后需重新导入并重启信令，见下方维护说明。脚本不会修改 DNS 或防火墙，也不会替你配置自动续期。没有该域名控制权的用户，请选择下方自有域名方式或 [第三方托管](../../docs/mqtt.md#flespi)。
+
 ## 先确定一个长期不变的入口
 
 在自己控制的 Linux 主机上准备 Docker Engine、Compose v2 或更高、OpenSSL、一个域名和匹配的受信 TLS 证书（完整链及对应的无口令 PEM 私钥）。DNS 直接指向服务器，或使用支持原始 MQTT TLS 的四层入口。不要将 HTTP 反向代理地址或普通 CDN 地址当作 MQTT 域名。公网只需给信令放行 TCP 8883，不开放 1883、2222 或 Docker 管理端口。不要把证书私钥、密码文件、邀请发到 GitHub。

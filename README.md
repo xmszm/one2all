@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.6.1 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.6.1/io.github.xmszm.one2all-0.6.1-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.6.1) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.6.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.6.2 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.6.2/io.github.xmszm.one2all-0.6.2-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.6.2) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.6.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,17 +16,17 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.6.1 预览版**，电脑端与 Hub 沿用 **v0.6.0**，APK 使用 one2all 独立发布签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.6.2 预览版**，电脑端与 Hub 沿用 **v0.6.0**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
 
-**v0.6.1 沿用 v0.5.2 的包名和签名，可从 v0.5.2 或 v0.6.0 覆盖升级，不会覆盖 v0.5.1 或更早版本。** 以下迁移提醒仅适用于旧包。 新包名为 `io.github.xmszm.one2all`，与旧版同名同图标，可在系统应用信息中核对版本。请保留旧版；本机身份、配对、模型密钥和设置不会自动迁移。新应用需要重新配对电脑。自建 Hub 绑定旧手机指纹，切换管理员前请先确认旧身份仍可用。
+**v0.6.2 沿用 v0.5.2 的包名和签名，可从 v0.5.2、v0.6.0 或 v0.6.1 覆盖升级，不会覆盖 v0.5.1 或更早版本。** 以下迁移提醒仅适用于旧包。 新包名为 `io.github.xmszm.one2all`，与旧版同名同图标，可在系统应用信息中核对版本。请保留旧版；本机身份、配对、模型密钥和设置不会自动迁移。新应用需要重新配对电脑。自建 Hub 绑定旧手机指纹，切换管理员前请先确认旧身份仍可用。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
 打开 **设置 → 版本更新** 可离线阅读说明或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次。v0.5.1 已移除 v0.5.0 的应用内 APK 下载、安装功能及相应权限，改为点击后打开 GitHub 发布页。
 
-**自定义信令**：设置 → 信令服务 → 自定义。选择 MQTT 常驻或 Hub 临时，测试通过后，新邀请会默认使用所选地址。可随时切回原有设置，不改写旧设备的信令、配对或会话。没有内置的共享公网账号。自建可参考 [Mosquitto 通用部署及迁移](deploy/mqtt/README.md)。
+**信令服务**：在设置中选「one2all」使用固定域名 `mqtt.xmszm.top:8883`（需域名所有者部署，非公共账号）；选「自定义」可使用 [flespi](docs/mqtt.md#flespi)、通用 MQTT 或临时 Hub。测试通过后，新邀请会默认使用所选地址。可随时切回原有设置，不改写旧设备的信令、配对或会话。没有内置的共享公网账号。自建可参考 [Mosquitto 通用部署及迁移](deploy/mqtt/README.md)。
 
 **跨网常驻**：[配置 EMQX Cloud 或其他 MQTT TLS 服务](docs/mqtt.md)，无需另建 Hub。手机和电脑各用一个客户端账号，授权一次后可关闭配对窗口。旧的局域网节点不会被自动重启。
 
@@ -66,7 +66,7 @@
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.6.1-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.6.1) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.6.2-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.6.2) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 

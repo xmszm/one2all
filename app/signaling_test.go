@@ -150,3 +150,76 @@ func TestSignalFailedTestPreservesSelection(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 }
+
+func TestBrokerPresets(t *testing.T) {
+	for _, tc := range []struct{ label, address, user, field string }{
+		{"one2all", "mqtt.xmszm.top:8883", "phone", "固定域名密码"},
+		{"flespi", "mqtt.flespi.io:8883", "123456", "flespi Token Key"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			a, tt := screen(t)
+			defer tt.Close()
+			n := a.network
+			n.prefill(2)
+			if n.mqtt.address.Peek() != fixedBroker || n.mqtt.user.Peek() != fixedUser {
+				t.Fatal("missing initial prefill")
+			}
+			n.savedBroker = [2]string{"kept.test:8883", "keep"}
+			n.prefill(2)
+			if n.mqtt.address.Peek() != "kept.test:8883" {
+				t.Fatal("overwrote saved config")
+			}
+			n.check = func(ctx context.Context, d signalDefault, pwd string) (online.Broker, error) {
+				if pwd != "fixture-only" || d.Address != tc.address || d.User != tc.user || !d.MQTT {
+					return online.Broker{}, errors.New("invalid credentials")
+				}
+				return online.Broker{}, nil
+			}
+			press(t, tt, "设置")
+			press(t, tt, "信令服务")
+			press(t, tt, "one2all")
+			if tc.label == "flespi" {
+				press(t, tt, "固定域名密码")
+				tt.Type("do-not-forward")
+				press(t, tt, "自定义")
+				press(t, tt, "flespi")
+				press(t, tt, "flespi Token ID")
+				tt.Type(tc.user)
+				tt.Frame()
+			}
+			if !tt.HasText(tc.address) || tt.HasText("自定义 MQTT 地址") {
+				t.Fatal(tt.Texts())
+			}
+			press(t, tt, tc.field)
+			tt.Type("fixture-only")
+			press(t, tt, "测试并保存")
+			for limit := time.Now().Add(time.Second); a.router.Path() != "/" && time.Now().Before(limit); {
+				tt.Frame()
+			}
+			tt.Advance(time.Second)
+			if n.preferred.Peek().label() != tc.label || n.preferred.Peek().Address != tc.address {
+				t.Fatal(tt.Texts())
+			}
+			a.openAdd()
+			tt.Advance(time.Second)
+			if !tt.HasText("更改本次连接") || tt.HasText("手机 MQTT 用户名") || n.mqtt.password.Peek() != "" {
+				t.Fatal(tt.Texts())
+			}
+			press(t, tt, "更改本次连接")
+			if !tt.HasText("手机 MQTT 用户名") {
+				t.Fatal(tt.Texts())
+			}
+			if len(tt.Untracked())+len(tt.OwnedWrites()) != 0 {
+				t.Fatal(tt.Untracked(), tt.OwnedWrites())
+			}
+		})
+	}
+}
+func TestRejectTokenInUsername(t *testing.T) {
+	if _, e := (signalDefault{Custom: true, MQTT: true, Address: flespiBroker, User: "secret-not-id"}).normalized(); !errors.Is(e, errTokenID) {
+		t.Fatal(e)
+	}
+	if _, e := mqttConfig("MQTTs://MQTT.FLESPI.IO", "secret-not-id", "other"); !errors.Is(e, errTokenID) {
+		t.Fatal(e)
+	}
+}

@@ -14,6 +14,8 @@ import (
 	"one2all/core/online"
 )
 
+var errTokenID = errors.New("flespi 用户名请填数字 Token ID，密钥请填在密码栏")
+
 func mqttKey(kind, id string) string {
 	return fmt.Sprintf("mqtt-%s-%x", kind, sha256.Sum256([]byte(id)))
 }
@@ -26,6 +28,9 @@ func mqttConfig(addr, user, pwd string) (online.Broker, error) {
 		return b, err
 	}
 	user = strings.TrimSpace(user)
+	if addr == flespiBroker && !tokenID.MatchString(user) {
+		return b, errTokenID
+	}
 	if pwd == "" && user != "" {
 		if raw, e := mygo.Secrets.Get(mqttAccount(addr, user)); e == nil {
 			pwd = string(raw)
@@ -76,6 +81,19 @@ type brokerForm struct {
 
 func newBrokerForm() brokerForm {
 	return brokerForm{ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")}
+}
+func (n *networkUI) invitationFields() {
+	f := n.mqtt
+	edit := ui.NewSignal(false)
+	ui.Show(func() bool {
+		d := n.preferred.Get()
+		return !edit.Get() && d.mode() == 2 && f.address.Get() == d.Address && f.user.Get() == d.User
+	}, func() {
+		ui.Text("MQTT 长期授权").Style(sectionTitle)
+		ui.Text(f.address).Style(s.Font("monospace"), s.FontSize(15), s.BreakAll(true))
+		ui.Text("使用已保存的手机账号。电脑需独立凭据。双方通过加密信令协商 P2P 直连，使用 Cloudflare STUN，不中继。").Style(secondary)
+		ui.Button("更改本次连接").Style(s.Width(s.Fill), s.Height(48)).OnClick(func() { edit.Set(true) })
+	}, f.fields)
 }
 func (f brokerForm) fields() {
 	ui.Text("MQTT 长期授权").Style(sectionTitle)

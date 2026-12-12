@@ -223,7 +223,7 @@ func (a *app) decideOnline(allow bool) {
 func (a *app) onlineForm() {
 	n := a.network
 	ui.Show(func() bool { return !n.busy.Get() }, func() {
-		ui.Show(func() bool { return n.mode.Get() == 2 }, n.mqtt.fields, func() {
+		ui.Show(func() bool { return n.mode.Get() == 2 }, n.invitationFields, func() {
 			ui.Text("Hub 只交换连接信息。优先使用已配对的局域网地址，跨网只走 P2P，不中继。").Style(secondary)
 			ui.TextInput(n.address).Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("https://hub.example.com").Label("Hub 地址").Style(s.Width(s.Fill), s.Height(48))
 			ui.Text("双方会通过 Hub 交换网络地址，使用 Cloudflare STUN。请保持电脑共享窗口打开。").Style(secondary)

@@ -6,7 +6,18 @@
 
 选用托管服务时，只需一个私有 MQTT 5.0 部署，不需要另起 one2all Hub、申请域名、设置端口映射或安装 VPN。不要用无需认证的公共测试 Broker。下列配置适用于个人独立部署，不是所有用户共用一个 MQTT 密码的公共服务。
 
-## 1. 创建信令服务
+## flespi
+
+不需要服务器、域名或 Certbot。手机 v0.6.2 预填 `mqtt.flespi.io:8883`。这与 `mqtt.xmszm.top` 是互斥的连接选项，不要自行 CNAME 到托管域名；服务商证书通常只适用于它自己的域名。比如 [EMQX Serverless 明确不支持 CNAME](https://docs.emqx.com/zh/cloud/latest/deployments/port_guide_serverless.html)。
+
+1. 登录 [flespi 控制台](https://flespi.io/)，在同一个账户下创建两个 **ACL Token**，分别命名 `phone` 和 `pc01` 便于识别。不要用 Master Token 或将 Key 贴入用户名。记录每个 Token 的数字 ID、完整 Key 和过期时间。
+2. 只配置 MQTT 权限，下面表格的 `phone` / `pc01` 对应两枚 Token。手机发布 `one2all/v1/+/+/pc`、订阅 `one2all/v1/+/+/phone`；电脑反向。额外电脑使用独立 Token。不要授予账户管理权限。
+3. 手机：**设置 → 信令服务 → 自定义 → flespi**，输入手机 Token 的数字 ID、完整 Token Key，测试并保存，然后「添加电脑 → 生成在线邀请」。电脑：执行邀请命令并确认地址为 `mqtt.flespi.io:8883`；提示用户名时输入**电脑 Token 的数字 ID**，密码输入**电脑 Token 的完整 Key**（不是名称 `pc01`）。核对双方指纹并确认授权。无需新电脑端，v0.6.0 即可。
+4. 测试只验证手机登录和订阅。若登录失败，核对 Token 是否过期、ID/Key 是否属于同一枚 ACL Token，以及 TCP 8883 是否可达；若能登录但不能配对，核对两个 Token 所属账户和收发权限。此预设按官方文档实现，未用真实账户完成公网验证。
+
+参考：[MQTT 认证格式](https://flespi.com/kb/flespi-api-basics) · [ACL Token 指南](https://flespi.com/kb/tokens-access-keys-to-flespi-platform) · [免费限制](https://flespi.com/kb/how-flespi-pricing-works)。
+
+## 1. 创建 EMQX 信令服务
 
 1. 在 [EMQX Cloud](https://www.emqx.com/zh/cloud) 注册并进入控制台，创建项目 → 新建部署 → **Serverless**。测试时把消费限额设为 **0**。按[官方计费规则](https://docs.emqx.com/zh/cloud/latest/price/pricing.html)，每月有 100 万连接分钟、1 GB 流量；任一额度耗尽会停服。持续 30 天没有活跃客户端也可能停服。以控制台实际套餐为准。
 2. 在部署概览复制 **MQTT TLS 域名**，默认端口 `8883`。不是控制台网址、WebSocket 8084、HTTP URL 或 IP 别名。需要系统信任的 TLS 证书和正确的设备时间。不要关闭证书校验。
