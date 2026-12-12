@@ -17,9 +17,9 @@ for project, systems in [('app',['android']), ('node',['windows','linux','darwin
 modules['Go runtime and standard library'] = Path(subprocess.check_output(['go','env','GOROOT'],text=True).strip())
 with Path(sys.argv[1]).open('w', encoding='utf8',newline='\n') as f:
     print((root/'LICENSE').read_text(encoding='utf8'),file=f)
-    print('Unmodified yamux (MPL 2.0) source: https://github.com/hashicorp/yamux/tree/v0.1.2',file=f)
     print('Android libraries (Apache License 2.0; see full text under charm.land/cvt):',file=f)
-    data = (root/'app/.mygo/android/app/build/outputs/sdk-dependencies/release/sdkDependencies.txt').read_text(encoding='utf8')
+    app = Path(sys.argv[2]) if len(sys.argv) > 2 else root/'app'
+    data = (app/'.mygo/android/app/build/outputs/sdk-dependencies/release/sdkDependencies.txt').read_text(encoding='utf8')
     for lib in sorted(re.findall(r'groupId: "(.*?)"\s+artifactId: "(.*?)"\s+version: "(.*?)"', data)):
         print(':'.join(lib),file=f)
     for name,folder in sorted(modules.items()):

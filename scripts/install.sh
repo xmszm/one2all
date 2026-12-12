@@ -3,7 +3,7 @@
 set -eu
 umask 077
 case ${1-} in link|join|help) ;; *) echo 'Expected link, join or help' >&2; exit 2;; esac
-version=v0.4.3
+version=v0.5.0
 base="https://github.com/xmszm/one2all/releases/download/$version"
 case $(uname -s) in Linux) os=linux;; Darwin) os=darwin;; *) echo 'Unsupported OS' >&2; exit 1;; esac
 case $(uname -m) in x86_64|amd64) cpu=amd64;; aarch64|arm64) cpu=arm64;; *) echo 'Unsupported CPU' >&2; exit 1;; esac

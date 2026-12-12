@@ -373,9 +373,16 @@ func (a *app) settings() {
 				mobile.ListRow(mobile.RowOptions{Title: "终端自动重连", Subtitle: "网络恢复后重试", Trailing: func() { mobile.Switch(a.autoRetry, "终端自动重连") }}).OnClick(func() { a.autoRetry.Set(!a.autoRetry.Peek()) })
 				mobile.ListRow(mobile.RowOptions{Title: "切换时振动", Trailing: func() { mobile.Switch(a.haptics, "切换时振动") }}).OnClick(func() { a.haptics.Set(!a.haptics.Peek()) })
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.ButtonBase().Label("版本更新").Style(rowPress, s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Background(paper), s.Radius(18)).OnClick(func() { a.router.Push("/updates") }).Children(func() {
 				brandMark()
-				ui.Text("one2all   " + releaseTag[1:]).Style(secondary)
+				ui.Text("版本更新").Style(sectionTitle, s.Grow(1))
+				ui.Text(func() string {
+					if r := a.updates.latest.Get(); r.Tag != "" {
+						return "发现 " + r.Tag
+					}
+					return releaseTag
+				}).Style(secondary)
+				glyph(next, 18, ink2)
 			})
 		})
 	})

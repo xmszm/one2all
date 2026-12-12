@@ -5,8 +5,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
-	"io"
-	"net"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -87,96 +85,6 @@ func TestDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-func TestRelay(t *testing.T) {
-	ctx, admin, pc := fixture(t)
-	g := enroll(t, ctx, admin, pc, true)
-	if _, err := admin.Dial(ctx, g.HostID()); !errors.Is(err, online.ErrOffline) {
-		t.Fatal(err)
-	}
-	cfg := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
-		if ssh.FingerprintSHA256(key) != g.AdminID() {
-			return nil, online.ErrDenied
-		}
-		return &ssh.Permissions{}, nil
-	}}
-	cfg.AddHostKey(pc.Key)
-	hostCtx, stop := context.WithCancel(ctx)
-	defer stop()
-	done := make(chan error, 1)
-	go func() {
-		done <- pc.Serve(hostCtx, g, func(n net.Conn) {
-			conn, channels, reqs, err := ssh.NewServerConn(n, cfg)
-			if err != nil {
-				return
-			}
-			defer conn.Close()
-			go ssh.DiscardRequests(reqs)
-			for ch := range channels {
-				if ch.ChannelType() != "test" {
-					ch.Reject(ssh.UnknownChannelType, "test only")
-					continue
-				}
-				c, req, err := ch.Accept()
-				if err != nil {
-					return
-				}
-				go ssh.DiscardRequests(req)
-				io.Copy(c, c)
-				c.Close()
-			}
-		})
-	}()
-	for {
-		list, err := admin.List(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(list) == 1 && list[0] == g {
-			break
-		}
-		select {
-		case err := <-done:
-			t.Fatal(err)
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	if _, err := pc.Dial(ctx, g.HostID()); !errors.Is(err, online.ErrDenied) {
-		t.Fatal("foreign dial", err)
-	}
-	for range 2 {
-		n, err := admin.Dial(ctx, g.HostID())
-		if err != nil {
-			t.Fatal(err)
-		}
-		cc, ch, req, err := ssh.NewClientConn(n, "hub:443", &ssh.ClientConfig{User: "test", Auth: []ssh.AuthMethod{ssh.PublicKeys(admin.Key)}, HostKeyCallback: ssh.FixedHostKey(pc.Key.PublicKey())})
-		if err != nil {
-			t.Fatal(err)
-		}
-		client := ssh.NewClient(cc, ch, req)
-		defer client.Close()
-		stream, requests, err := client.OpenChannel("test", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		go ssh.DiscardRequests(requests)
-		payload := strings.Repeat("hello", 32768)
-		go io.WriteString(stream, payload)
-		b := make([]byte, len(payload))
-		if _, err := io.ReadFull(stream, b); err != nil || string(b) != payload {
-			t.Fatal("relay data", err)
-		}
-		stream.Close()
-	}
-	stop()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		t.Fatal("node remained online")
-	}
-}
-
 func TestCancelDuringApproval(t *testing.T) {
 	ctx, admin, pc := fixture(t)
 	wait, cancel := context.WithCancel(ctx)

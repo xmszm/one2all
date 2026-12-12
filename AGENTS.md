@@ -22,6 +22,8 @@
 
 ## 本项目的约束
 
+- 组网只做信令和端到端直连：优先局域网，跨网用 P2P；失败时只重试已授权的局域网地址或提示不可用。禁止用 Hub、TURN 或其他中继转发业务数据。
+
 - **terminal 插件（libghostty-vt）只提供 macOS / Linux / Windows 的库，不能用在 Android/iOS 端。**
   - 电脑节点：用 SSH + PTY/ConPTY 保留会话并传送终端数据，手机端使用 cvt 解析。
   - 手机端：自己用 MyGo 原生 UI 画字符网格，不要引入 terminal 插件。

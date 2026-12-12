@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"app/term"
+	"one2all/core/mesh"
 	"one2all/core/online"
 
 	"github.com/egoist/mygo"
@@ -37,6 +38,7 @@ type node struct {
 	// HostKey 是第一次连上时记下的主机指纹，之后不一样就拒绝连接。
 	HostKey string `json:"hostKey,omitempty"`
 	Hub     string `json:"hub,omitempty"`
+	P2P     bool   `json:"signalV2,omitempty"`
 }
 
 func (n node) addr() string {
@@ -109,15 +111,9 @@ func clientSigner() (ssh.Signer, error) {
 	return ssh.ParsePrivateKey(b)
 }
 
-// 记录实际选中的线路，不从 WebSocket 库实现相关的 RemoteAddr 猜测。
-type relayConn struct{ net.Conn }
-type relayAddr struct{ net.Addr }
-
-func (relayAddr) Network() string        { return "one2all-relay" }
-func (c relayConn) RemoteAddr() net.Addr { return relayAddr{c.Conn.RemoteAddr()} }
 func connectionRoute(cl *ssh.Client) string {
-	if cl.RemoteAddr().Network() == "one2all-relay" {
-		return relayRoute
+	if cl.RemoteAddr().Network() == mesh.Network {
+		return peerRoute
 	}
 	return directRoute
 }
@@ -125,11 +121,18 @@ func connectionRoute(cl *ssh.Client) string {
 // dial 连上针。先用公钥登录；带了配对码时公钥不认就用配对码登录，
 // 针在这一步记住刚才的公钥，下次不用配对码。返回主机指纹。
 func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Client, string, error) {
+	return dialRoutes(ctx, n, code, signer, func(ctx context.Context) (net.Conn, error) {
+		signal := online.Client{Hub: n.Hub, Key: signer}
+		return (mesh.Options{STUN: mesh.PublicSTUN}).Dial(ctx, func(ctx context.Context, sdp string) (string, error) { return signal.Exchange(ctx, n.HostKey, sdp) })
+	})
+}
+
+func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, peer func(context.Context) (net.Conn, error)) (*ssh.Client, string, error) {
 	if n.Hub != "" && (n.HostKey == "" || code != "") {
 		return nil, "", fatalError{online.ErrDenied}
 	}
+	var firstKey sync.Once
 	var seen string
-	var mismatch bool
 	auth := []ssh.AuthMethod{ssh.PublicKeys(signer)}
 	if code = strings.TrimSpace(code); code != "" {
 		auth = append(auth,
@@ -145,52 +148,77 @@ func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Cli
 	cfg := &ssh.ClientConfig{
 		User: "phone", Auth: auth, Timeout: 10 * time.Second,
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-			seen = ssh.FingerprintSHA256(key)
-			if n.HostKey != "" && n.HostKey != seen {
-				mismatch = true
-				return fmt.Errorf("电脑的主机指纹变了（记下的是 %s，现在是 %s），可能连错了机器", n.HostKey, seen)
+			actual := ssh.FingerprintSHA256(key)
+			firstKey.Do(func() { seen = actual })
+			expected := n.HostKey
+			if expected == "" {
+				expected = seen
+			}
+			if expected != actual {
+				return fmt.Errorf("%w（记下的是 %s，现在是 %s），可能连错了机器", errHostMismatch, expected, actual)
 			}
 			return nil
 		},
 	}
-	var err error
-	if n.Host != "" {
+	lan := func() (*ssh.Client, error) {
 		timeout := cfg.Timeout
 		if n.Hub != "" {
 			timeout = 2 * time.Second
 		}
-		var conn net.Conn
-		conn, err = (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", n.addr())
+		conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", n.addr())
+		if err != nil {
+			return nil, err
+		}
+		return handshake(ctx, conn, n.addr(), cfg, timeout)
+	}
+	if n.Host != "" {
+		cl, err := lan()
 		if err == nil {
-			var client *ssh.Client
-			client, err = handshake(ctx, conn, n.addr(), cfg, timeout)
-			if err == nil {
-				return client, seen, nil
-			}
-			if mismatch || strings.Contains(err.Error(), "unable to authenticate") {
-				return nil, "", authFailure(err, mismatch, code)
-			}
+			return cl, seen, nil
+		}
+		if n.Hub == "" || authRejected(err) || ctx.Err() != nil {
+			return nil, "", authFailure(err, code)
 		}
 	}
 	if n.Hub == "" {
-		if err == nil {
-			err = errors.New("设备没有可用地址")
+		return nil, "", errors.New("设备没有可用地址")
+	}
+	// A v1 record is not consent to share ICE addresses with a signaling service.
+	if !n.P2P {
+		return nil, "", fatalError{errors.New("请用信令版重新邀请这台电脑")}
+	}
+	direct, err := peer(ctx)
+	if err == nil {
+		cl, e := handshake(ctx, direct, n.Hub, cfg, 4*time.Second)
+		if e == nil {
+			return cl, seen, nil
 		}
+		if authRejected(e) {
+			return nil, "", authFailure(e, "")
+		}
+		err = e
+	}
+	if ctx.Err() != nil {
+		return nil, "", ctx.Err()
+	}
+	if errors.Is(err, online.ErrDenied) || errors.Is(err, online.ErrInvalid) {
+		return nil, "", fatalError{err}
+	}
+	// The phone may have returned to Wi-Fi during ICE. Only retry an address
+	// already paired locally. Never dial an address advertised by the Hub as TCP.
+	if n.Host != "" {
+		cl, e := lan()
+		if e == nil {
+			return cl, seen, nil
+		}
+		if authRejected(e) {
+			return nil, "", authFailure(e, code)
+		}
+	}
+	if errors.Is(err, online.ErrOffline) {
 		return nil, "", err
 	}
-	route := online.Client{Hub: n.Hub, Key: signer}
-	conn, err := route.Dial(ctx, n.HostKey)
-	if err != nil {
-		if errors.Is(err, online.ErrDenied) {
-			return nil, "", fatalError{err}
-		}
-		return nil, "", err
-	}
-	cl, err := handshake(ctx, relayConn{conn}, n.Hub, cfg, cfg.Timeout)
-	if err != nil {
-		return nil, "", authFailure(err, mismatch, code)
-	}
-	return cl, seen, nil
+	return nil, "", fmt.Errorf("%w: %w", mesh.ErrUnavailable, err)
 }
 
 func handshake(ctx context.Context, conn net.Conn, addr string, cfg *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
@@ -205,8 +233,14 @@ func handshake(ctx context.Context, conn net.Conn, addr string, cfg *ssh.ClientC
 	conn.SetDeadline(time.Time{})
 	return ssh.NewClient(cc, chans, reqs), nil
 }
-func authFailure(err error, mismatch bool, code string) error {
-	if mismatch {
+
+var errHostMismatch = errors.New("电脑的主机指纹变了")
+
+func authRejected(err error) bool {
+	return errors.Is(err, errHostMismatch) || strings.Contains(err.Error(), "unable to authenticate")
+}
+func authFailure(err error, code string) error {
+	if errors.Is(err, errHostMismatch) {
 		return fatalError{err}
 	}
 	if strings.Contains(err.Error(), "unable to authenticate") {

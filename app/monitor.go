@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"one2all/core/mesh"
 	"one2all/core/status"
 
 	"github.com/egoist/mygo/ui"
@@ -138,6 +139,9 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 		}
 		attempt++
 		msg := "离线"
+		if errors.Is(err, mesh.ErrUnavailable) {
+			msg = "P2P 直连失败，请检查网络或切回同一局域网"
+		}
 		var fe fatalError
 		if errors.As(err, &fe) {
 			msg = err.Error()

@@ -7,7 +7,7 @@ import (
 
 const releaseBase = "https://github.com/xmszm/one2all/releases/download/" + releaseTag + "/"
 
-var invitationArgs = regexp.MustCompile(`^one2all (link o2a2:|join o2n1:)[A-Za-z0-9_-]+$`)
+var invitationArgs = regexp.MustCompile(`^one2all (link o2a2:|join o2n2:)[A-Za-z0-9_-]+$`)
 
 // Only insert locally generated, shell-safe tokens. Keep the invitation out of
 // URLs; verify the installer against the digest built into this phone release.

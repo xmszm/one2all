@@ -21,9 +21,10 @@ import (
 
 // app 是窗口显示的状态。
 type app struct {
-	ai    *assistant
-	nodes *ui.Signal[[]node]
-	save  func([]node)
+	updates *updateState
+	ai      *assistant
+	nodes   *ui.Signal[[]node]
+	save    func([]node)
 
 	ctx *ui.Context
 
@@ -63,9 +64,9 @@ type app struct {
 func newApp(nodes []node, save func([]node)) *app {
 	nodes = uniqueDevices(nodes)
 	a := &app{
-		network: newNetworkUI(),
-		ai:      newAssistant(),
-		nodes:   ui.NewSignalFunc(nodes, slices.Equal), save: save,
+		network: newNetworkUI(), updates: newUpdates(),
+		ai:    newAssistant(),
+		nodes: ui.NewSignalFunc(nodes, slices.Equal), save: save,
 		router: ui.NewRouter("/"), tab: ui.NewSignal(0), appearance: ui.NewSignal(0), query: ui.NewSignal(""), fontSize: ui.NewSignal(14.0),
 		autoRetry: ui.NewSignal(true), haptics: ui.NewSignal(true), rooms: ui.NewSignalFunc([]*room(nil), slices.Equal), active: ui.NewSignal[*room](nil),
 		switching: ui.NewSignal(false), managing: ui.NewSignal(false), renaming: ui.NewSignal(false), removing: ui.NewSignal(false), alias: ui.NewSignal(""),
@@ -93,6 +94,7 @@ var (
 func (a *app) view() {
 	a.ctx = ui.Current()
 	a.setupPreferences()
+	a.setupUpdates()
 	for _, n := range a.nodes.Peek() {
 		a.monitorFor(n)
 	}
@@ -102,6 +104,9 @@ func (a *app) view() {
 		case r.Match("/"):
 			r.Title("one2all")
 			a.home()
+		case r.Match("/updates"):
+			r.Title("版本更新")
+			a.updatePage()
 		case r.Match("/model"):
 			r.Title("AI 模型")
 			a.modelPage()
@@ -221,7 +226,7 @@ func uniqueDevices(in []node) []node {
 			}
 			n.Pinned = n.Pinned || old.Pinned
 			if n.Hub == "" {
-				n.Hub = old.Hub
+				n.Hub, n.P2P = old.Hub, old.P2P
 			}
 			if n.Host == "" {
 				n.Host, n.Port = old.Host, old.Port
@@ -247,7 +252,7 @@ func (a *app) remember(n node) {
 		if old.HostKey != "" {
 			n.Name = old.Name
 			if n.Hub == "" {
-				n.Hub = old.Hub
+				n.Hub, n.P2P = old.Hub, old.P2P
 			}
 			if n.Host == "" {
 				n.Host, n.Port = old.Host, old.Port
@@ -352,6 +357,7 @@ func main() {
 		})
 		preferences.Get("networkHub", &a.network.saved)
 		a.loadPreferences()
+		a.updates.load()
 		a.ai.load()
 		a.live = true
 		mygo.NewWindow(mygo.WindowOptions{

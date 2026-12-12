@@ -71,3 +71,44 @@ func TestGrantAndChallenge(t *testing.T) {
 		}
 	}
 }
+
+const demoSDP = "v=0\r\na=fingerprint:sha-256 aa\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 1 192.0.2.1 10000 typ host\r\n"
+
+func TestSignalBinding(t *testing.T) {
+	admin, host := testKey(t), testKey(t)
+	g := Grant{Hub: "https://hub.test", Admin: public(admin.PublicKey()), Host: public(host.PublicKey()), Name: "pc", Challenge: Nonce()}
+	g.Signature, _ = sign(admin, g.message())
+	r := Registration{Grant: g, Session: Nonce()}
+	o := Signal{ID: Nonce(), Expires: time.Now().Add(10 * time.Second).Unix(), SDP: demoSDP}
+	o.Signature, _ = sign(admin, r.message(o, nil))
+	a := o
+	a.Signature, _ = sign(host, r.message(a, &o))
+	if !r.Valid(o, nil) || !r.Valid(a, &o) {
+		t.Fatal("valid exchange rejected")
+	}
+	stale := r
+	stale.Session = Nonce()
+	if stale.Valid(o, nil) || r.Valid(o, &o) || r.Valid(a, nil) {
+		t.Fatal("session/role substitution")
+	}
+	bad := o
+	bad.SDP += "a=extra\r\n"
+	if r.Valid(bad, nil) {
+		t.Fatal("candidate tampering")
+	}
+	bad.Signature, _ = sign(admin, r.message(bad, nil))
+	if r.Valid(a, &bad) {
+		t.Fatal("answer not bound to exact offer")
+	}
+	bad = o
+	bad.Expires = time.Now().Unix() - 1
+	bad.Signature, _ = sign(admin, r.message(bad, nil))
+	if r.Valid(bad, nil) {
+		t.Fatal("expired offer")
+	}
+	for _, s := range []string{"", strings.Repeat("x", 64<<10) + demoSDP, demoSDP + "m=audio 9\r\n", strings.Replace(demoSDP, "typ host", "typ relay", 1)} {
+		if ValidSDP(s) {
+			t.Fatal("non-direct description accepted")
+		}
+	}
+}

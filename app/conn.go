@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"app/term"
+	"one2all/core/mesh"
 
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
@@ -65,8 +66,8 @@ func keepalive(c *ssh.Client, stop <-chan struct{}) {
 }
 
 const (
-	directRoute = "直连"
-	relayRoute  = "加密中继"
+	directRoute = "局域网直连"
+	peerRoute   = "P2P 直连"
 )
 
 // 当前两种入口由不同的进程托管会话。已有终端不能在重连时静默换到同名 shell。
@@ -74,7 +75,7 @@ func sessionTarget(n node, route string) node {
 	switch route {
 	case directRoute:
 		n.Hub = ""
-	case relayRoute:
+	case peerRoute:
 		n.Host = ""
 		n.Port = 0
 	}
@@ -142,13 +143,17 @@ func (r *room) failed(err error, ended bool) {
 		r.message.Set(fatal.Error())
 	default:
 		r.canRetry = true
+		msg := "连接中断"
+		if errors.Is(err, mesh.ErrUnavailable) {
+			msg = "无法直连，请切回同一局域网"
+		}
 		if !r.app.autoRetry.Peek() {
-			r.message.Set("未连接，请检查网络后重试")
+			r.message.Set(msg + "，请重试")
 			return
 		}
 		r.attempt++
 		delay := backoff(r.attempt)
-		r.message.Set(fmt.Sprintf("连接中断，%d 秒后重试", int(delay/time.Second)))
+		r.message.Set(fmt.Sprintf("%s，%d 秒后重试", msg, int(delay/time.Second)))
 		r.timer = time.AfterFunc(delay, func() {
 			r.app.ctx.Post(func() {
 				if !r.closed && r.canRetry && r.app.autoRetry.Peek() {

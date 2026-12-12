@@ -16,7 +16,7 @@ func TestInstallerCommand(t *testing.T) {
 	if err != nil || json.Unmarshal(b, &meta) != nil || "v"+meta.Version != releaseTag {
 		t.Fatal("release manifest out of date")
 	}
-	for _, cmd := range []string{"one2all link o2a2:abc_-123", "one2all join o2n1:abc_-123"} {
+	for _, cmd := range []string{"one2all link o2a2:abc_-123", "one2all join o2n2:demo123"} {
 		for i, hash := range []string{psHash, shHash} {
 			got := installCommand(cmd, i)
 			if len(hash) != 64 || !strings.Contains(got, releaseBase+"install.") || !strings.Contains(got, hash) || strings.Count(got, cmd[8:]) != 1 || strings.ContainsAny(got, "\r\n") {
@@ -27,7 +27,7 @@ func TestInstallerCommand(t *testing.T) {
 			t.Fatal("offline command changed")
 		}
 	}
-	for _, s := range []string{"one2all link o2a2:foo;echo", "one2all join o2n1:test\n", "one2all link o2a2:$(foo)", "one2all join o2a2:foo", ""} {
+	for _, s := range []string{"one2all link o2a2:foo;echo", "one2all join o2n1:test", "one2all join o2n2:test\n", "one2all link o2a2:$(foo)", "one2all join o2a2:foo", ""} {
 		if installCommand(s, 0) != "" || installCommand(s, 1) != "" {
 			t.Fatal("unsafe command accepted")
 		}

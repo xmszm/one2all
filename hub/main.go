@@ -1,12 +1,11 @@
-// one2all Hub is a single-owner rendezvous and SSH relay. It has no accounts,
-// SSH keys, unpaired destination dialing, or database of terminal contents.
+// one2all Hub coordinates pairing and signed WebRTC descriptions only.
+// No data streams, destination dialing or SSH forwarding.
 package main
 
 import (
 	"context"
 	"encoding/base64"
 	"flag"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"github.com/hashicorp/yamux"
 	"one2all/core/online"
 )
 
@@ -28,10 +26,6 @@ type ticket struct {
 	expiry int64
 	host   chan joiner
 	done   chan struct{}
-}
-type desktop struct {
-	grant   online.Grant
-	session *yamux.Session
 }
 type hub struct {
 	owner   string
@@ -49,12 +43,25 @@ func main() {
 	owner := flag.String("admin", "", "管理员手机 SHA256 指纹")
 	cert := flag.String("cert", "", "HTTPS 证书文件")
 	key := flag.String("key", "", "HTTPS 证书私钥文件")
+	domain := flag.String("domain", "", "独立 HTTPS 域名（通过 443 自动申请并续期证书）")
+	cache := flag.String("cert-dir", "", "自动证书持久化目录")
+	accept := flag.Bool("accept-tos", false, "同意 Let's Encrypt 服务条款")
 	flag.Parse()
 	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(*owner, "SHA256:"))
 	if err != nil || len(raw) != 32 || !strings.HasPrefix(*owner, "SHA256:") {
 		log.Fatal("必须指定 -admin SHA256:...，从手机添加电脑页复制")
 	}
 	server := http.Server{Addr: *listen, Handler: newHub(*owner), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	if *domain != "" {
+		if *cert != "" || *key != "" {
+			log.Fatal("自动证书和手动证书不能同时使用")
+		}
+		server.TLSConfig, err = automaticTLS(*domain, *cache, *listen, *accept)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Fatal(server.ListenAndServeTLS("", ""))
+	}
 	if *cert != "" && *key != "" {
 		log.Fatal(server.ListenAndServeTLS(*cert, *key))
 	}
@@ -70,6 +77,11 @@ func send(ctx context.Context, c *websocket.Conn, state string) error {
 	return wsjson.Write(ctx, c, online.Packet{Status: state})
 }
 func (h *hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/one2all/healthz" && r.Method == "GET" {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte("one2all-signal-v2\n"))
+		return
+	}
 	if r.URL.Path != online.Path || r.Method != "GET" || r.Header.Get("Origin") != "" || r.URL.RawQuery != "" {
 		http.NotFound(w, r)
 		return
@@ -108,15 +120,13 @@ func (h *hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.join(ctx, c, msg)
 	case "host":
 		h.host(ctx, c, msg)
-	case "dial":
-		h.dial(ctx, c, msg.Target)
+	case "signal":
+		h.signal(ctx, c, msg)
 	case "list":
 		h.mu.Lock()
 		var devices []online.Grant
 		for _, d := range h.hosts {
-			if !d.session.IsClosed() {
-				devices = append(devices, d.grant)
-			}
+			devices = append(devices, d.registration.Grant)
 		}
 		h.mu.Unlock()
 		if send(ctx, c, "ok") == nil {
@@ -222,72 +232,4 @@ func (h *hub) join(ctx context.Context, c *websocket.Conn, m online.Hello) {
 	case <-t.done:
 	case <-ctx.Done():
 	}
-}
-func (h *hub) host(ctx context.Context, c *websocket.Conn, m online.Hello) {
-	g := m.Grant
-	if g.Host != m.Pub || !g.Valid() || g.AdminID() != h.owner {
-		send(ctx, c, "denied")
-		return
-	}
-	if send(ctx, c, "ok") != nil {
-		return
-	}
-	session, err := yamux.Client(websocket.NetConn(ctx, c, websocket.MessageBinary), online.MuxConfig())
-	if err != nil {
-		return
-	}
-	defer session.Close()
-	id := g.HostID()
-	d := &desktop{g, session}
-	h.mu.Lock()
-	old := h.hosts[id]
-	h.hosts[id] = d
-	h.mu.Unlock()
-	if old != nil {
-		old.session.Close()
-	}
-	defer func() {
-		h.mu.Lock()
-		if h.hosts[id] == d {
-			delete(h.hosts, id)
-		}
-		h.mu.Unlock()
-	}()
-	// Only the phone can initiate a data stream. Reject unsolicited host streams.
-	if s, err := session.AcceptStreamWithContext(ctx); err == nil {
-		s.Close()
-	}
-}
-func (h *hub) dial(ctx context.Context, c *websocket.Conn, id string) {
-	h.mu.Lock()
-	d := h.hosts[id]
-	h.mu.Unlock()
-	if d == nil || d.session.NumStreams() >= 16 {
-		send(ctx, c, "offline")
-		return
-	}
-	stream, err := d.session.Open()
-	if err != nil {
-		send(ctx, c, "offline")
-		return
-	}
-	defer stream.Close()
-	if send(ctx, c, "ok") != nil {
-		return
-	}
-	bridge(ctx, websocket.NetConn(ctx, c, websocket.MessageBinary), stream)
-}
-func bridge(ctx context.Context, a, b net.Conn) {
-	done := make(chan struct{}, 2)
-	copyTo := func(dst, src net.Conn) { io.Copy(dst, src); done <- struct{}{} }
-	go copyTo(a, b)
-	go copyTo(b, a)
-	select {
-	case <-ctx.Done():
-	case <-done:
-	}
-	a.SetDeadline(time.Now())
-	b.SetDeadline(time.Now())
-	a.Close()
-	b.Close()
 }

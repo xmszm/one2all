@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,13 +20,12 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"github.com/hashicorp/yamux"
 	"golang.org/x/crypto/ssh"
 )
 
 const Lifetime = 10 * time.Minute
-const prefix = "o2n1:"
-const Path = "/one2all/v1"
+const prefix = "o2n2:"
+const Path = "/one2all/v2"
 
 var encoding = base64.RawURLEncoding
 var ErrInvalid = errors.New("邀请无效、过期或已使用")
@@ -72,7 +70,7 @@ func fp(s string) string {
 	return ssh.FingerprintSHA256(key)
 }
 func frame(fields ...string) []byte {
-	b, _ := json.Marshal(append([]string{"one2all-network-v1"}, fields...))
+	b, _ := json.Marshal(append([]string{"one2all-network-v2"}, fields...))
 	return b
 }
 func sign(s ssh.Signer, msg []byte) (string, error) {
@@ -170,16 +168,6 @@ type Packet struct {
 	Grant   Grant
 	Proof   string
 	Devices []Grant
-}
-
-func MuxConfig() *yamux.Config {
-	c := yamux.DefaultConfig()
-	c.LogOutput = io.Discard
-	c.KeepAliveInterval = 15 * time.Second
-	c.ConnectionWriteTimeout = 10 * time.Second
-	c.StreamOpenTimeout = 10 * time.Second
-	c.StreamCloseTimeout = 10 * time.Second
-	return c
 }
 
 type Client struct {

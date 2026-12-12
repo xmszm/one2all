@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
+	"one2all/core/mesh"
 	"one2all/core/online"
 )
 
@@ -24,12 +25,12 @@ func TestNetworkIdentityKeepsRooms(t *testing.T) {
 	r := a.active.Peek()
 	defer r.close()
 	m := a.monitors[n.id()]
-	a.remember(node{Name: "PC", HostKey: n.HostKey, Hub: "https://hub.test"})
+	a.remember(node{Name: "PC", HostKey: n.HostKey, Hub: "https://hub.test", P2P: true})
 	if len(a.nodes.Peek()) != 1 || r.device.Hub == "" || r.device.Host != n.Host || r.device.Name != n.Name || !r.device.Pinned || r.device.LastUsed != 43 {
 		t.Fatal(a.nodes.Peek())
 	}
 	a.remember(node{Name: "PC", HostKey: n.HostKey, Host: "10.0.0.8", Port: 2222})
-	if r.device.Hub == "" || r.device.Host != "10.0.0.8" || a.findRoom(n, "main") != r || a.monitors[n.id()] != m {
+	if r.device.Hub == "" || !r.device.P2P || r.device.Host != "10.0.0.8" || a.findRoom(n, "main") != r || a.monitors[n.id()] != m {
 		t.Fatal("lost identity")
 	}
 	a.remember(node{Name: "other", HostKey: "PIN-B", Host: "10.0.0.8", Port: 2222})
@@ -50,6 +51,9 @@ func TestOnlineSheet(t *testing.T) {
 	if !tt.HasText("跨网络") || !tt.HasText("生成在线邀请") || tt.HasText("改用地址和配对码") {
 		t.Fatal(tt.Texts())
 	}
+	if !tt.HasText("不中继") || !tt.HasText("Cloudflare STUN") || tt.HasText("尝试 P2P 直连") {
+		t.Fatal(tt.Texts())
+	}
 	n.address.Set("http://hub.test")
 	press(t, tt, "生成在线邀请")
 	if a.linkErr.Peek() == "" || n.busy.Peek() {
@@ -58,10 +62,10 @@ func TestOnlineSheet(t *testing.T) {
 	a.linkErr.Set("")
 	n.busy.Set(true)
 	a.platform.Set(2)
-	a.linkCmd.Set("one2all join o2n1:test")
+	a.linkCmd.Set("one2all join o2n2:test")
 	tt.Advance(time.Second)
 	press(t, tt, "复制邀请命令")
-	if tt.Clipboard() != "one2all join o2n1:test" {
+	if tt.Clipboard() != "one2all join o2n2:test" {
 		t.Fatal("wrong clipboard")
 	}
 	a.linkCmd.Set("")
@@ -89,7 +93,7 @@ func TestOnlineSheet(t *testing.T) {
 		t.Fatal(tt.Untracked(), tt.OwnedWrites())
 	}
 }
-func TestNoRelayWithUnpinnedOrPassword(t *testing.T) {
+func TestNoSignalingWithUnpinnedOrPassword(t *testing.T) {
 	for _, n := range []node{{Hub: "https://hub.test"}, {HostKey: "pin", Hub: "https://hub.test"}} {
 		code := ""
 		if n.HostKey != "" {
@@ -106,8 +110,8 @@ func TestReconnectKeepsSessionOrigin(t *testing.T) {
 	if sessionTarget(n, "") != n {
 		t.Fatal("first dial should allow both routes")
 	}
-	lan, relay := sessionTarget(n, directRoute), sessionTarget(n, relayRoute)
-	if lan.Hub != "" || lan.Host != n.Host || relay.Host != "" || relay.Hub != n.Hub || lan.id() != relay.id() {
+	lan, peer := sessionTarget(n, directRoute), sessionTarget(n, peerRoute)
+	if lan.Hub != "" || lan.Host != n.Host || peer.Host != "" || peer.Hub != n.Hub || lan.id() != peer.id() {
 		t.Fatal("a reconnect could switch shells")
 	}
 }
@@ -167,5 +171,99 @@ func TestDirectDialPinAndPriority(t *testing.T) {
 	var fatal fatalError
 	if !errors.As(err, &fatal) {
 		t.Fatal("host mismatch must not fall back", err)
+	}
+}
+
+func TestPeerCommandInstallsMatchingNode(t *testing.T) {
+	a := newApp(nil, nil)
+	n := a.network
+	n.mode.Set(1)
+	tt := ui.NewTester(a.view, 390, 810)
+	defer tt.Close()
+	tt.Frame()
+	a.adding.Set(true)
+	n.busy.Set(true)
+	cmd := "one2all join o2n2:demo"
+	a.linkCmd.Set(cmd)
+	tt.Advance(time.Second)
+	press(t, tt, "复制邀请命令")
+	if tt.Clipboard() != installCommand(cmd, 0) || !tt.HasText("Mac / Linux") || installCommand(cmd, 0) == "" || installCommand(cmd+";", 2) != "" {
+		t.Fatal("wrong experimental installer")
+	}
+}
+
+func TestSignalFailureRetriesPairedLANOnly(t *testing.T) {
+	key := func() ssh.Signer {
+		_, priv, e := ed25519.GenerateKey(rand.Reader)
+		if e != nil {
+			t.Fatal(e)
+		}
+		k, e := ssh.NewSignerFromKey(priv)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return k
+	}
+	host, admin := key(), key()
+	cfg := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+		if ssh.FingerprintSHA256(k) != ssh.FingerprintSHA256(admin.PublicKey()) {
+			return nil, online.ErrDenied
+		}
+		return &ssh.Permissions{}, nil
+	}}
+	cfg.AddHostKey(host)
+	ln, e := net.Listen("tcp4", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer ln.Close()
+	first := make(chan struct{})
+	go func() {
+		c, e := ln.Accept()
+		if e != nil {
+			return
+		}
+		c.Close()
+		close(first)
+		c, e = ln.Accept()
+		if e != nil {
+			return
+		}
+		defer c.Close()
+		c.SetDeadline(time.Now().Add(4 * time.Second))
+		sc, _, _, e := ssh.NewServerConn(c, cfg)
+		if e == nil {
+			sc.Wait()
+		}
+	}()
+	n := node{Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, Hub: "https://hub.test", HostKey: ssh.FingerprintSHA256(host.PublicKey()), P2P: true}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	calls := 0
+	peer := func(context.Context) (net.Conn, error) {
+		calls++
+		select {
+		case <-first:
+		case <-ctx.Done():
+			t.Fatal("LAN not attempted first")
+		}
+		return nil, context.DeadlineExceeded
+	}
+	cl, _, err := dialRoutes(ctx, n, "", admin, peer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close()
+	if calls != 1 || connectionRoute(cl) != directRoute {
+		t.Fatal("wrong fallback")
+	}
+	n.Host = ""
+	n.Port = 0
+	if c, _, err := dialRoutes(ctx, n, "", admin, peer); c != nil || !errors.Is(err, mesh.ErrUnavailable) || calls != 2 {
+		t.Fatal("no direct path should fail", err)
+	}
+	n.P2P = false
+	if _, _, e := dialRoutes(ctx, n, "", admin, peer); e == nil || calls != 2 {
+		t.Fatal("legacy record started P2P without new consent")
 	}
 }

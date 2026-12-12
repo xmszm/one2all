@@ -11,7 +11,7 @@ const usage = `one2all — 电脑上的针
 
 用法:
   one2all node [-listen :2222] [-shell 路径]   运行针（SSH 服务 + 探针 + 会话保持）
-  one2all join <邀请>                          前台加入私人网络，Ctrl+C 停止在线共享
+  one2all join <邀请>                          前台 P2P 直连，不中继；Ctrl+C 停止共享
   one2all link <令牌>                          执行手机「添加电脑」里复制的命令就连上（针没运行会在后台启动）
   one2all start [-listen :2222]                在后台运行针，并设为登录后自动启动
   one2all stop                                 停掉后台的针

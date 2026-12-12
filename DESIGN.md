@@ -1,4 +1,4 @@
-# one2all Android · 0.4
+# one2all Android · 0.5
 
 ## Navigation
 Use one retained MyGo window. Computer, Agent, sessions and settings share a Material bottom bar. Keep tab trees mounted, hide inactive nodes from focus, pointer and accessibility. Use `ui.Router` for full-screen terminal and monitoring routes, including Back. The title opens a transient device/session sheet, not a row of permanent tabs. Bind each terminal to its pinned host fingerprint and session name, never to a tab index. A disconnect closes the local attachment only.
@@ -24,3 +24,9 @@ The second native `ui.Segmented` selects Windows, macOS/Linux or a preinstalled 
 
 ## D2 identity
 Use the approved folded A in `app/brand/light.svg` (black on light) and `app/brand/dark.svg` (white on dark). The reversed mark uses wider eyes and a more open counter, not an automatic filter. Both are original vector paths. `ui.Image` binds the settings mark to `Context.Theme().Dark`, independent of Android launcher's system night mode. `scripts/icons.py` renders the launcher assets from these sources. Keep the D2 silhouette in the 66dp adaptive safe circle.
+
+## P2P preview
+The cross-network sheet states the P2P-only policy and STUN disclosure in native `ui.Text`. There is no relay switch. Keep the existing route fields on the monitor and terminal. A v1 record is not consent to v2 signaling. Both LAN and P2P installers pin the matching release.
+
+## Version updates
+Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.ProgressBar` for byte progress. Keep the action at the bottom. Render the embedded changelog even offline. Checking never downloads or installs an APK; the user initiates both steps separately.

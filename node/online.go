@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"one2all/core/mesh"
 	"one2all/core/online"
 )
 
@@ -39,6 +40,7 @@ func runJoin(args []string) error {
 	}
 	fmt.Printf("Hub: %s\n管理员手机: %s\n这台电脑: %s (%s)\n", invite.Hub, invite.AdminID(), name, ssh.FingerprintSHA256(signer.PublicKey()))
 	fmt.Println("仅在核对手机指纹后继续。将允许该手机以当前用户身份使用终端、命令和文件，直到关闭本窗口。")
+	fmt.Println("仅 P2P 直连：双方通过 Hub 交换已签名的网络地址，使用 Cloudflare STUN。不提供数据中继。")
 	fmt.Print("输入 yes 确认：")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil || strings.TrimSpace(line) != "yes" {
@@ -59,8 +61,9 @@ func runJoin(args []string) error {
 	srv := &server{cfg: onlineSSH(signer, g.AdminID()), shell: shell, sess: &sessions{shell: shell, m: map[string]*session{}}, probe: &prober{}}
 	go srv.probe.run()
 	log.Printf("已获批准，正在连接 %s。Ctrl+C 结束在线共享（本次在线终端会话也将结束）。", g.Hub)
+	answer := srv.meshHandler(ctx, mesh.Options{STUN: mesh.PublicSTUN})
 	for ctx.Err() == nil {
-		err = client.Serve(ctx, g, srv.handleConn)
+		err = client.Register(ctx, g, answer)
 		if ctx.Err() != nil {
 			break
 		}
@@ -84,4 +87,32 @@ func onlineSSH(host ssh.Signer, owner string) *ssh.ServerConfig {
 	}}
 	cfg.AddHostKey(host)
 	return cfg
+}
+
+// The registration can reconnect without terminating an established direct
+// channel. Only the foreground join process owns the SSH server and its leases.
+func (srv *server) meshHandler(ctx context.Context, opts mesh.Options) online.AnswerFunc {
+	slots := make(chan struct{}, 16)
+	return func(setup context.Context, offer string, send func(string) error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		select {
+		case slots <- struct{}{}:
+		default:
+			return mesh.ErrUnavailable
+		}
+		conn, err := opts.Answer(setup, offer, send)
+		if err != nil {
+			<-slots
+			return err
+		}
+		go func() {
+			defer func() { <-slots }()
+			stop := context.AfterFunc(ctx, func() { conn.Close() })
+			defer stop()
+			srv.handleConn(conn)
+		}()
+		return nil
+	}
 }

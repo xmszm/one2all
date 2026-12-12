@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（ARM64）](https://github.com/xmszm/one2all/releases/download/v0.4.3/one2all-0.4.3-android-arm64.apk) · [全部平台与校验文件](https://github.com/xmszm/one2all/releases/tag/v0.4.3) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（ARM64）](https://github.com/xmszm/one2all/releases/download/v0.5.0/one2all-0.5.0-android-arm64.apk) · [全部平台与校验文件](https://github.com/xmszm/one2all/releases/tag/v0.5.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,7 +16,13 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前为 **v0.4.3 预览版**，APK 使用开发签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前为 **v0.5.0 预览版**，APK 使用开发签名，非商店发行版。
+
+## 安卓升级
+
+**从 v0.4.x 升级**：先下载上面的 APK，直接覆盖安装，不要卸载旧版。v0.5.0 起打开 **设置 → 版本更新**，可离线阅读本版说明，或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次；预览版可单独关闭。新版本由用户选择下载，校验大小、SHA-256、包名、版本和签名后再交给 Android 安装。不会静默安装。安装前请先保存工作。
+
+**跨网部署**：[Linux 信令 Hub 一键安装](hub/README.md#linux-一键安装)，支持独立 HTTPS 域名或已有反向代理，无需 Docker。此版不再提供数据中继，公网可用性取决于两端的直连条件。
 
 ## 第一次连接
 
@@ -27,7 +33,7 @@
 
 > **只执行自己手机刚生成的命令。** 该命令包含 10 分钟有效的邀请，可能留在剪贴板和终端历史中，请勿转发。配对成功后，手机获得当前电脑用户的 Shell、命令执行和文件访问权限。邀请过期不会撤销已有授权。请使用普通用户，不要以管理员或 root 身份运行。
 
-**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.4.3)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机选 **已安装**，复制短命令。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.5.0)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机选 **已安装**，复制短命令。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
 
 ## 能做什么
 
@@ -39,18 +45,18 @@
 
 | | 局域网 `link` | 跨网络 `join`（预览） |
 |---|---|---|
-| 网络要求 | 电脑能回连手机，手机能访问电脑 TCP 2222 | 双方能访问同一个自建 HTTPS/WSS Hub |
-| 连接路径 | 手机直接 SSH 到电脑 | Hub 转发加密的 SSH 字节流 |
+| 网络要求 | 电脑能回连手机，手机能访问电脑 TCP 2222 | 双方能访问同一个 v2 信令 Hub 并建立 UDP 直连 |
+| 连接路径 | 手机直接 SSH 到电脑 | Hub 只交换签名信令，SSH 走 P2P 直连 |
 | 生命周期 | 后台运行，Windows 登录后自启 | 前台共享，需保持电脑窗口打开，Ctrl+C 结束 |
 | 配对 | 手机签收后保存公钥 | 双方确认指纹，仅本次共享，不修改局域网授权 |
 
-没有公共 Hub，不需要注册，也不占用手机 VPN。跨网络模式目前会消耗中继带宽，尚未实现 P2P 打洞。两种入口的会话由不同进程托管；已有终端重连时不会静默切到另一条线路的同名 Shell。详见 [Hub 部署与限制](hub/README.md)。
+优先已配对的局域网地址，跨网只使用 P2P，直连失败不走中继。局域网和在线共享的会话进程独立。v0.4.3 使用旧中继协议，不能与 v2 混用。请同时升级手机、电脑和 [Hub](hub/README.md)，重新生成跨网邀请。原有局域网配对不受影响。
 
-## 下载与管理
+## 下载与管理（已发布的 v0.5.0）
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | `one2all-0.4.3-android-arm64.apk` |
+| 手机端 | Android ARM64 | `one2all-0.5.0-android-arm64.apk` |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 
@@ -58,8 +64,8 @@
 
 安装脚本使用当前用户目录，不修改系统 PATH。当前版本可执行文件位置：
 
-- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.4.3\one2all.exe`
-- macOS / Linux：`~/.local/share/one2all/v0.4.3/one2all`
+- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.5.0\one2all.exe`
+- macOS / Linux：`~/.local/share/one2all/v0.5.0/one2all`
 
 以下示例假设已把可执行文件所在目录加入 PATH，否则请使用完整路径。**管理现有节点时使用启动它的那份程序。**
 
