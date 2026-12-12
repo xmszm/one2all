@@ -1,13 +1,12 @@
 {
   "name": "one2all",
   "identifier": "com.example.app",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "icon": "resources/icon.png",
   "out": "build",
   "ios": { "minimumSystemVersion": "17.0" },
   "android": {
     "minSdk": 26,
-    "permissions": ["REQUEST_INSTALL_PACKAGES"],
     "adaptiveIcon": {
       "foreground": "resources/icon-foreground.png",
       "background": "#FFFFFF"

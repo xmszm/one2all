@@ -11,10 +11,21 @@ import (
 )
 
 func TestInstallerCommand(t *testing.T) {
-	var meta struct{ Version string }
+	var meta struct {
+		Version string
+		Android struct{ Permissions []string }
+	}
 	b, err := os.ReadFile("mygo.json")
 	if err != nil || json.Unmarshal(b, &meta) != nil || "v"+meta.Version != releaseTag {
 		t.Fatal("release manifest out of date")
+	}
+	for _, permission := range meta.Android.Permissions {
+		if strings.HasSuffix(permission, "INSTALL_PACKAGES") {
+			t.Fatalf("不应申请安装权限: %s", permission)
+		}
+	}
+	if !strings.HasSuffix(releaseBase, "/"+installerTag+"/") {
+		t.Fatal("installer version mismatch")
 	}
 	for _, cmd := range []string{"one2all link o2a2:abc_-123", "one2all join o2n2:demo123"} {
 		for i, hash := range []string{psHash, shHash} {

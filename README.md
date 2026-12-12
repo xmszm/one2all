@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（ARM64）](https://github.com/xmszm/one2all/releases/download/v0.5.0/one2all-0.5.0-android-arm64.apk) · [全部平台与校验文件](https://github.com/xmszm/one2all/releases/tag/v0.5.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.5.1 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.5.1/one2all-0.5.1-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.5.1) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.5.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,11 +16,13 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前为 **v0.5.0 预览版**，APK 使用开发签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.5.1 预览版**，电脑端和 Hub 沿用 **v0.5.0**，APK 使用开发签名，非商店发行版。
 
 ## 安卓升级
 
-**从 v0.4.x 升级**：先下载上面的 APK，直接覆盖安装，不要卸载旧版。v0.5.0 起打开 **设置 → 版本更新**，可离线阅读本版说明，或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次；预览版可单独关闭。新版本由用户选择下载，校验大小、SHA-256、包名、版本和签名后再交给 Android 安装。不会静默安装。安装前请先保存工作。
+如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
+
+打开 **设置 → 版本更新** 可离线阅读说明或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次。v0.5.1 已移除 v0.5.0 的应用内 APK 下载、安装功能及相应权限，改为点击后打开 GitHub 发布页。
 
 **跨网部署**：[Linux 信令 Hub 一键安装](hub/README.md#linux-一键安装)，支持独立 HTTPS 域名或已有反向代理，无需 Docker。此版不再提供数据中继，公网可用性取决于两端的直连条件。
 
@@ -52,11 +54,11 @@
 
 优先已配对的局域网地址，跨网只使用 P2P，直连失败不走中继。局域网和在线共享的会话进程独立。v0.4.3 使用旧中继协议，不能与 v2 混用。请同时升级手机、电脑和 [Hub](hub/README.md)，重新生成跨网邀请。原有局域网配对不受影响。
 
-## 下载与管理（已发布的 v0.5.0）
+## 下载与管理
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | `one2all-0.5.0-android-arm64.apk` |
+| 手机端 | Android ARM64 | [one2all-0.5.1-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.5.1) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 

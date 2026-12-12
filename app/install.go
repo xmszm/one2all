@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const releaseBase = "https://github.com/xmszm/one2all/releases/download/" + releaseTag + "/"
+const releaseBase = "https://github.com/xmszm/one2all/releases/download/" + installerTag + "/"
 
 var invitationArgs = regexp.MustCompile(`^one2all (link o2a2:|join o2n2:)[A-Za-z0-9_-]+$`)
 

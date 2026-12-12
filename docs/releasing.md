@@ -14,3 +14,7 @@
 ## D2 图标
 
 原始黑白两版位于 `app/brand/`。只在修改图形时需要安装 Pillow、PyMuPDF 并运行 `python scripts/icons.py`，将生成的三个 PNG 一起提交。`python scripts/package.py android` 会将 `app/android-res/` 的夜间资源放进 MyGo Android 宿主项目；从全新克隆直接执行 `go tool mygo build` 不包含该额外夜间资源。桌面图标是否随系统变化由启动器决定，与应用内外观设置无关。
+
+## 仅 Android 修订
+
+只改手机端时，更新 `app/mygo.json` 和 `CHANGELOG.md`，不用重发电脑节点。将上一个已发布版本的 `install.sh` 和 `install.ps1` 放在 `dist/v0.5.0/`，先核对其与原 Release 的 SHA-256 相符，再运行 `python scripts/package.py android-metadata v0.5.0` 和 `python scripts/package.py android`。发布前核对最终 APK 权限、应用 ID、递增版本号及签名是否与旧版一致，确认没有请求应用安装权限。仅在 Release 公开后才更新备用索引。

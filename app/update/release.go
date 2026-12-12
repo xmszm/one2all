@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -26,7 +24,6 @@ const (
 )
 
 var tagRE = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$`)
-var ErrIntegrity = errors.New("安装包大小或 SHA-256 不符，已取消更新")
 
 // Mirror MyGo's default versionCode mapping and refuse ambiguous versions.
 func code(tag string) int {
@@ -51,7 +48,14 @@ type Release struct {
 func (r Release) filename() string {
 	return "one2all-" + strings.TrimPrefix(r.Tag, "v") + "-android-arm64.apk"
 }
-func (r Release) url() string { return Releases + "/download/" + r.Tag + "/" + r.filename() }
+
+// Page is the human-readable release page. No untrusted URLs or APK links.
+func (r Release) Page() string {
+	if code(r.Tag) <= 0 {
+		return ""
+	}
+	return Releases + "/tag/" + r.Tag
+}
 func (r Release) valid() bool {
 	b, err := hex.DecodeString(r.Digest)
 	return err == nil && len(b) == sha256.Size && code(r.Tag) > 0 && r.Size > 0 && r.Size <= maxAPK
@@ -94,27 +98,17 @@ func selectRelease(data []byte, current string, preview bool) (Release, error) {
 	return chosen, nil
 }
 
-// No credentials or device information. Never accept a download URL from the
-// release JSON; build it from a validated tag and the fixed repository instead.
-func get(ctx context.Context, url string, download bool) (*http.Response, error) {
+// Only fetch metadata from the two hard-coded origins; reject all redirects.
+func get(ctx context.Context, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "one2all-android-update")
-	if !download {
+	if url == api {
 		req.Header.Set("Accept", "application/vnd.github+json")
 	}
-	cl := http.Client{CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if !download || len(via) > 4 || r.URL.Scheme != "https" || r.URL.User != nil || r.URL.Port() != "" {
-			return http.ErrUseLastResponse
-		}
-		switch r.URL.Hostname() {
-		case "release-assets.githubusercontent.com", "objects.githubusercontent.com":
-			return nil
-		}
-		return http.ErrUseLastResponse
-	}}
+	cl := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := cl.Do(req)
 	if err != nil {
 		return nil, errors.New("无法连接 GitHub，请检查网络后重试")
@@ -147,7 +141,7 @@ func Check(ctx context.Context, current string, preview bool) (Release, error) {
 	return r, nil
 }
 func checkURL(ctx context.Context, url, current string, preview bool) (Release, error) {
-	resp, err := get(ctx, url, false)
+	resp, err := get(ctx, url)
 	if err != nil {
 		return Release{}, err
 	}
@@ -157,79 +151,4 @@ func checkURL(ctx context.Context, url, current string, preview bool) (Release, 
 		return Release{}, errors.New("读取版本信息失败")
 	}
 	return selectRelease(data, current, preview)
-}
-
-func Download(ctx context.Context, r Release, dir string, progress func(float64)) (string, error) {
-	if !r.valid() {
-		return "", ErrIntegrity
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	resp, err := get(ctx, r.url(), true)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.ContentLength >= 0 && resp.ContentLength != r.Size {
-		return "", ErrIntegrity
-	}
-	return save(ctx, r, dir, resp.Body, progress)
-}
-
-func save(ctx context.Context, r Release, dir string, body io.Reader, progress func(float64)) (string, error) {
-	if !r.valid() || dir == "" {
-		return "", ErrIntegrity
-	}
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
-	}
-	file, err := os.CreateTemp(dir, "download-*.part")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	h := sha256.New()
-	w := io.MultiWriter(file, h)
-	var written int64
-	last := 0
-	input := io.LimitReader(body, r.Size+1)
-	buf := make([]byte, 64<<10)
-	for {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-		n, readErr := input.Read(buf)
-		if n > 0 {
-			if _, err = w.Write(buf[:n]); err != nil {
-				return "", err
-			}
-			written += int64(n)
-			if percent := int(written * 100 / r.Size); percent > last && percent < 100 {
-				last = percent
-				progress(float64(percent) / 100)
-			}
-		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			return "", errors.New("下载中断，请重试")
-		}
-	}
-	if written != r.Size || hex.EncodeToString(h.Sum(nil)) != r.Digest {
-		return "", ErrIntegrity
-	}
-	if err = file.Close(); err != nil {
-		return "", err
-	}
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-	path := filepath.Join(dir, r.filename())
-	if err = os.Rename(file.Name(), path); err != nil {
-		return "", err
-	}
-	progress(1)
-	return path, nil
 }

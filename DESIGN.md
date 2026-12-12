@@ -29,4 +29,4 @@ Use the approved folded A in `app/brand/light.svg` (black on light) and `app/bra
 The cross-network sheet states the P2P-only policy and STUN disclosure in native `ui.Text`. There is no relay switch. Keep the existing route fields on the monitor and terminal. A v1 record is not consent to v2 signaling. Both LAN and P2P installers pin the matching release.
 
 ## Version updates
-Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.ProgressBar` for byte progress. Keep the action at the bottom. Render the embedded changelog even offline. Checking never downloads or installs an APK; the user initiates both steps separately.
+Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.Spinner` while checking. Keep the action at the bottom. Render the embedded changelog even offline. The app only reads release metadata. A user tap can open a GitHub release page in the browser; no in-app APK downloads or installer permissions.
