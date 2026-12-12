@@ -1,0 +1,37 @@
+# Local builds and packaging
+/bin/
+/dist/
+**/build/
+**/.mygo/
+*.exe
+*.apk
+*.aab
+*.syso
+*.test
+*.out
+/app/app
+/node/node
+/hub/hub
+# Generated MyGo CLI skills (bootstrap via the CLI)
+/app/.agents/
+# Local settings, keys and node runtime data
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.log
+*.pid
+host_ed25519*
+authorized_keys*
+preferences.json
+local.properties
+*.sqlite*
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/

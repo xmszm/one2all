@@ -1,0 +1,8 @@
+{
+  "name": "One2All",
+  "identifier": "com.example.app",
+  "version": "0.4.1",
+  "out": "build",
+  "ios": { "minimumSystemVersion": "17.0" },
+  "android": { "minSdk": 26 }
+}

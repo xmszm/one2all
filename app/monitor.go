@@ -1,0 +1,225 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	"one2all/core/status"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// histLen 是保留的采样数：每 2 秒一个，共 5 分钟。
+const histLen = 150
+
+// sample 是图表上的一个点。
+type sample struct {
+	at       time.Time
+	cpu, mem float64 // 百分比
+	rx, tx   float64 // 字节/秒
+}
+
+// monitor 是一台电脑的实时监控：一条 SSH 连接上运行 one2all watch，
+// 电脑每 2 秒推一次探针数据。断了就自动重连。
+type monitor struct {
+	name string
+	n    atomic.Pointer[node]
+
+	// 以下 signal 只在主线程写。
+	status *ui.Signal[*status.Status]
+	hist   *ui.Signal[[]sample]
+	online *ui.Signal[bool]
+	state  *ui.Signal[string]
+	route  *ui.Signal[string]
+
+	prev   *status.Status // 上一次采样，算网速用；只在主线程用
+	cancel context.CancelFunc
+}
+
+func newMonitor(n node) *monitor {
+	m := &monitor{
+		name:   n.Name,
+		status: ui.NewSignal[*status.Status](nil),
+		hist:   ui.NewSignalFunc[[]sample](nil, func(a, b []sample) bool { return false }),
+		online: ui.NewSignal(false),
+		state:  ui.NewSignal("未连接"),
+		route:  ui.NewSignal(""),
+	}
+	m.n.Store(&n)
+	return m
+}
+
+func (m *monitor) node() node { return *m.n.Load() }
+
+// monitorFor 找到或建出 n 的监控；App 在运行时顺便开始连接。在主线程调。
+func (a *app) monitorFor(n node) *monitor {
+	m, ok := a.monitors[n.id()]
+	if !ok {
+		m = newMonitor(n)
+		a.monitors[n.id()] = m
+	} else {
+		m.n.Store(&n)
+		m.name = n.Name
+	}
+	if a.live && a.ctx != nil && m.cancel == nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		m.cancel = cancel
+		go m.loop(ctx, a.ctx)
+	}
+	return m
+}
+
+func (m *monitor) stop() {
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
+}
+
+// push 收下一次采样。在主线程调。
+func (m *monitor) push(st *status.Status) {
+	sm := sample{at: st.Time, cpu: st.CPUPercent, rx: math.NaN(), tx: math.NaN()}
+	if sm.at.IsZero() {
+		sm.at = time.Now()
+	}
+	h := m.hist.Peek()
+	if len(h) > 0 && (!sm.at.After(h[len(h)-1].at) || sm.at.Sub(h[len(h)-1].at) > 6*time.Second) {
+		h = nil
+		m.prev = nil
+	}
+	if st.MemTotal > 0 {
+		sm.mem = 100 * float64(st.MemUsed) / float64(st.MemTotal)
+	}
+	if p := m.prev; p != nil {
+		if dt := st.Time.Sub(p.Time).Seconds(); dt > 0 && st.NetRx >= p.NetRx && st.NetTx >= p.NetTx {
+			sm.rx = float64(st.NetRx-p.NetRx) / dt
+			sm.tx = float64(st.NetTx-p.NetTx) / dt
+		}
+	}
+	m.prev = st
+	h = append(slices.Clone(h), sm)
+	if len(h) > histLen {
+		h = h[len(h)-histLen:]
+	}
+	m.hist.Set(h)
+	m.status.Set(st)
+	m.online.Set(true)
+	m.state.Set("在线")
+}
+
+func (m *monitor) fail(msg string) {
+	m.prev = nil
+	m.online.Set(false)
+	m.state.Set(msg)
+	m.route.Set("")
+}
+
+// loop 一直连着电脑，断了按 1、2、4…15 秒重连。
+func (m *monitor) loop(ctx context.Context, c *ui.Context) {
+	attempt := 0
+	for {
+		c.Post(func() {
+			if !m.online.Peek() {
+				m.state.Set("连接中…")
+			}
+		})
+		got, err := m.watch(ctx, c)
+		if ctx.Err() != nil {
+			return
+		}
+		if got {
+			attempt = 0
+		}
+		attempt++
+		msg := "离线"
+		var fe fatalError
+		if errors.As(err, &fe) {
+			msg = err.Error()
+		}
+		c.Post(func() { m.fail(msg) })
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff(attempt)):
+		}
+	}
+}
+
+// watch 连一次，读到连接断开。got 表示这次收到过数据。
+func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error) {
+	signer, err := clientSigner()
+	if err != nil {
+		return false, err
+	}
+	cl, _, err := dial(ctx, m.node(), "", signer)
+	if err != nil {
+		return false, err
+	}
+	defer cl.Close()
+	route := connectionRoute(cl)
+	c.Post(func() {
+		if ctx.Err() == nil {
+			m.route.Set(route)
+		}
+	})
+	stopClose := context.AfterFunc(ctx, func() { cl.Close() })
+	defer stopClose()
+	stop := make(chan struct{})
+	defer close(stop)
+	go keepalive(cl, stop)
+	sess, err := cl.NewSession()
+	if err != nil {
+		return false, err
+	}
+	defer sess.Close()
+	out, err := sess.StdoutPipe()
+	if err != nil {
+		return false, err
+	}
+	if err := sess.Start("one2all watch 2"); err != nil {
+		return false, err
+	}
+	sc := bufio.NewScanner(out)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		st := new(status.Status)
+		if json.Unmarshal(sc.Bytes(), st) != nil {
+			continue
+		}
+		got = true
+		c.Post(func() { m.push(st) })
+	}
+	return got, sess.Wait()
+}
+
+// 给界面用的读数，都会跟踪 signal。
+
+func (m *monitor) cpuFrac() float64 {
+	if st := m.status.Get(); st != nil {
+		return st.CPUPercent / 100
+	}
+	return 0
+}
+
+func (m *monitor) memFrac() float64 {
+	if st := m.status.Get(); st != nil && st.MemTotal > 0 {
+		return float64(st.MemUsed) / float64(st.MemTotal)
+	}
+	return 0
+}
+
+// text 用最新的采样做一段文字，还没有数据时是「—」。
+func (m *monitor) text(f func(st *status.Status) string) func() string {
+	return func() string {
+		if st := m.status.Get(); st != nil {
+			return f(st)
+		}
+		return "—"
+	}
+}

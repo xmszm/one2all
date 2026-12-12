@@ -1,0 +1,1 @@
+source: https://github.com/transmit-bug/mygo-skills commit af5a60ddaac647381004903e3245151d38698ca9 (2026-12-07 20:28:16 +0800)

@@ -1,0 +1,57 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestInstallerCommand(t *testing.T) {
+	var meta struct{ Version string }
+	b, err := os.ReadFile("mygo.json")
+	if err != nil || json.Unmarshal(b, &meta) != nil || "v"+meta.Version != releaseTag {
+		t.Fatal("release manifest out of date")
+	}
+	for _, cmd := range []string{"one2all link o2a2:abc_-123", "one2all join o2n1:abc_-123"} {
+		for i, hash := range []string{psHash, shHash} {
+			got := installCommand(cmd, i)
+			if len(hash) != 64 || !strings.Contains(got, releaseBase+"install.") || !strings.Contains(got, hash) || strings.Count(got, cmd[8:]) != 1 || strings.ContainsAny(got, "\r\n") {
+				t.Fatal("incorrect download command", i)
+			}
+		}
+		if installCommand(cmd, 2) != cmd {
+			t.Fatal("offline command changed")
+		}
+	}
+	for _, s := range []string{"one2all link o2a2:foo;echo", "one2all join o2n1:test\n", "one2all link o2a2:$(foo)", "one2all join o2a2:foo", ""} {
+		if installCommand(s, 0) != "" || installCommand(s, 1) != "" {
+			t.Fatal("unsafe command accepted")
+		}
+	}
+}
+func TestFirstInstallPicker(t *testing.T) {
+	a := newApp(nil, nil)
+	tt := ui.NewTester(a.view, 390, 810)
+	defer tt.Close()
+	tt.Frame()
+	a.adding.Set(true)
+	cmd := "one2all link o2a2:abc"
+	a.linkCmd.Set(cmd)
+	tt.Advance(time.Second)
+	for i, label := range []string{"Windows", "Mac / Linux", "已安装"} {
+		if i > 0 {
+			press(t, tt, label)
+		}
+		press(t, tt, "复制命令")
+		if tt.Clipboard() != installCommand(cmd, i) {
+			t.Fatal(label, tt.Texts())
+		}
+	}
+	if len(tt.Untracked())+len(tt.OwnedWrites()) != 0 {
+		t.Fatal(tt.Untracked(), tt.OwnedWrites())
+	}
+}

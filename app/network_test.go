@@ -1,0 +1,171 @@
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/crypto/ssh"
+	"one2all/core/online"
+)
+
+func TestNetworkIdentityKeepsRooms(t *testing.T) {
+	n := node{Name: "我的别名", HostKey: "PIN-A", Pinned: true, LastUsed: 43, Host: "10.0.0.2", Port: 2222}
+	a := newApp([]node{n, {HostKey: n.HostKey, Host: "10.0.0.3", Port: 2222}}, nil)
+	tt := ui.NewTester(a.view, 390, 810)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	a.open(n, "")
+	r := a.active.Peek()
+	defer r.close()
+	m := a.monitors[n.id()]
+	a.remember(node{Name: "PC", HostKey: n.HostKey, Hub: "https://hub.test"})
+	if len(a.nodes.Peek()) != 1 || r.device.Hub == "" || r.device.Host != n.Host || r.device.Name != n.Name || !r.device.Pinned || r.device.LastUsed != 43 {
+		t.Fatal(a.nodes.Peek())
+	}
+	a.remember(node{Name: "PC", HostKey: n.HostKey, Host: "10.0.0.8", Port: 2222})
+	if r.device.Hub == "" || r.device.Host != "10.0.0.8" || a.findRoom(n, "main") != r || a.monitors[n.id()] != m {
+		t.Fatal("lost identity")
+	}
+	a.remember(node{Name: "other", HostKey: "PIN-B", Host: "10.0.0.8", Port: 2222})
+	if len(a.nodes.Peek()) != 2 || a.nodes.Peek()[1].Hub != "" {
+		t.Fatal("reused IP inherited route")
+	}
+}
+func TestOnlineSheet(t *testing.T) {
+	a := newApp(nil, nil)
+	n := a.network
+	n.mode.Set(1)
+	n.admin.Set("SHA256:test")
+	tt := ui.NewTester(a.view, 390, 810)
+	defer tt.Close()
+	tt.Frame()
+	a.adding.Set(true)
+	tt.Advance(time.Second)
+	if !tt.HasText("跨网络") || !tt.HasText("生成在线邀请") || tt.HasText("改用地址和配对码") {
+		t.Fatal(tt.Texts())
+	}
+	n.address.Set("http://hub.test")
+	press(t, tt, "生成在线邀请")
+	if a.linkErr.Peek() == "" || n.busy.Peek() {
+		t.Fatal("insecure URL")
+	}
+	a.linkErr.Set("")
+	n.busy.Set(true)
+	a.platform.Set(2)
+	a.linkCmd.Set("one2all join o2n1:test")
+	tt.Advance(time.Second)
+	press(t, tt, "复制邀请命令")
+	if tt.Clipboard() != "one2all join o2n1:test" {
+		t.Fatal("wrong clipboard")
+	}
+	a.linkCmd.Set("")
+	n.pending.Set(online.Grant{Host: "fake", Name: "测试电脑"})
+	answer := make(chan bool, 1)
+	n.answer = answer
+	tt.Advance(time.Second)
+	press(t, tt, "拒绝")
+	select {
+	case b := <-answer:
+		if b {
+			t.Fatal("approved")
+		}
+	default:
+		t.Fatal("decision not delivered")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	n.cancel = cancel
+	press(t, tt, "取消")
+	if !errors.Is(ctx.Err(), context.Canceled) || len(a.nodes.Peek()) > 0 {
+		t.Fatal("pending invitation leaked")
+	}
+	if len(tt.Untracked()) > 0 || len(tt.OwnedWrites()) > 0 {
+		t.Fatal(tt.Untracked(), tt.OwnedWrites())
+	}
+}
+func TestNoRelayWithUnpinnedOrPassword(t *testing.T) {
+	for _, n := range []node{{Hub: "https://hub.test"}, {HostKey: "pin", Hub: "https://hub.test"}} {
+		code := ""
+		if n.HostKey != "" {
+			code = "123456"
+		}
+		if _, _, err := dial(context.Background(), n, code, nil); !errors.Is(err, online.ErrDenied) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestReconnectKeepsSessionOrigin(t *testing.T) {
+	n := node{Host: "10.0.0.1", Port: 2222, HostKey: "pin", Hub: "https://hub.test"}
+	if sessionTarget(n, "") != n {
+		t.Fatal("first dial should allow both routes")
+	}
+	lan, relay := sessionTarget(n, directRoute), sessionTarget(n, relayRoute)
+	if lan.Hub != "" || lan.Host != n.Host || relay.Host != "" || relay.Hub != n.Hub || lan.id() != relay.id() {
+		t.Fatal("a reconnect could switch shells")
+	}
+}
+
+func TestDirectDialPinAndPriority(t *testing.T) {
+	signer := func() ssh.Signer {
+		_, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		k, err := ssh.NewSignerFromKey(priv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	host, phone := signer(), signer()
+	cfg := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+		if ssh.FingerprintSHA256(key) != ssh.FingerprintSHA256(phone.PublicKey()) {
+			return nil, online.ErrDenied
+		}
+		return &ssh.Permissions{}, nil
+	}}
+	cfg.AddHostKey(host)
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for range 2 {
+			c, e := ln.Accept()
+			if e != nil {
+				return
+			}
+			c.SetDeadline(time.Now().Add(4 * time.Second))
+			server, _, _, e := ssh.NewServerConn(c, cfg)
+			if e == nil {
+				server.Wait()
+			}
+			c.Close()
+		}
+	}()
+	n := node{Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, HostKey: ssh.FingerprintSHA256(host.PublicKey()), Hub: "invalid"}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, fp, err := dial(ctx, n, "", phone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fp != n.HostKey || connectionRoute(c) != directRoute {
+		t.Fatal("LAN was not preferred")
+	}
+	c.Close()
+	n.HostKey = "different"
+	_, _, err = dial(ctx, n, "", phone)
+	var fatal fatalError
+	if !errors.As(err, &fatal) {
+		t.Fatal("host mismatch must not fall back", err)
+	}
+}
