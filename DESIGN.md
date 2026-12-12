@@ -18,16 +18,16 @@ Keep device selection and the growing `ui.TextArea` above the bottom bar. Use `u
 Model configuration uses a searchable `mobile.Sheet` with a virtualized `ui.List`, retaining manual ID entry if discovery is unavailable. Keep the usage line compact and open the full breakdown on tap. Use the native `ui.Meter` only when the last input and a model limit are known.
 
 ## Connection setup
-Reuse `mobile.Sheet` with `ui.Segmented` for LAN, temporary Hub, or persistent MQTT, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and the two approval choices, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and never render the online bearer invitation in the sheet. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
+Reuse `mobile.Sheet` with `ui.Segmented` for LAN or account-free Signal v3, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and the two approval choices, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and never render the online bearer invitation in the sheet. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
 
 The second native `ui.Segmented` selects Windows or macOS/Linux. A separate native button copies just the CLI arguments with the executable name for a preinstalled node. Reuse the standard clipboard action and show only the fingerprint, not the invitation. README images are generated with MyGo `ui.NewTester` and synthetic fixtures, not personal device captures.
 
 ## D2 identity
 Use the approved folded A in `app/brand/light.svg` (black on light) and `app/brand/dark.svg` (white on dark). The reversed mark uses wider eyes and a more open counter, not an automatic filter. Both are original vector paths. `ui.Image` binds the settings mark to `Context.Theme().Dark`, independent of Android launcher's system night mode. `scripts/icons.py` renders the launcher assets from these sources. Keep the D2 silhouette in the 66dp adaptive safe circle.
 
-## MQTT pairing
+## Cross-network pairing
 
-Use the existing mobile sheet, segmented control and three native TextInput controls (address, user, masked password). Standard Show, Text and Button handle errors, approval, fingerprints and copying. Keep the secret out of display text, preferences, URLs and release files. Device lines show active SSH route and request round-trip, not guessed network quality. No custom control or drawing is needed.
+The phone uses the existing sheet, native buttons, text and conditional branches for one-time approval. Default to cross-network pairing, no address or account fields. The route and measured SSH round-trip remain visible after connection. Separate phone fingerprints own separate sessions.
 
 ## P2P preview
 The cross-network sheet states the P2P-only policy and STUN disclosure in native `ui.Text`. There is no relay switch. Keep the existing route fields on the monitor and terminal. A v1 record is not consent to v2 signaling. Both LAN and P2P installers pin the matching release.
@@ -36,4 +36,4 @@ The cross-network sheet states the P2P-only policy and STUN disclosure in native
 Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.Spinner` while checking. Keep the action at the bottom. Render the embedded changelog even offline. The app only reads release metadata. A user tap can open a GitHub release page in the browser; no in-app APK downloads or installer permissions.
 
 ## Signaling preferences
-The Settings entry uses mobile.ListRow with the active preference. Keep the existing mobile sheet for pairing. Use a router page, Segmented for original/custom and MQTT/Hub, TextInput with masked credentials, native buttons and inline errors. A preference is a default for new invitations only. No custom control, new plugin or separate pairing state machine is needed. The one2all preset needs only a masked phone password; flespi uses a numeric ID and masked key. Use native segmented controls and dynamic fields. Keep the destination visible and make the saved account reusable on the invitation sheet without exposing its secret.
+Use mobile.ListRow and the existing router for signaling settings. Segmented selects built-in or custom. Only custom requires an HTTPS TextInput and a connection check. An AlertDialog confirms applying the current preference to one v3 device; changing the default alone does not migrate devices. No new plugin, custom input or drawing is needed.

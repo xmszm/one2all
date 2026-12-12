@@ -40,18 +40,23 @@ func newHub(owner string) *hub {
 }
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8787", "监听地址（默认仅本机，反向代理须支持 WebSocket）")
-	owner := flag.String("admin", "", "管理员手机 SHA256 指纹")
+	owner := flag.String("admin", "", "仅旧版 v2 私有 Hub 使用管理员指纹；默认运行免账号 v3")
 	cert := flag.String("cert", "", "HTTPS 证书文件")
 	key := flag.String("key", "", "HTTPS 证书私钥文件")
 	domain := flag.String("domain", "", "独立 HTTPS 域名（通过 443 自动申请并续期证书）")
 	cache := flag.String("cert-dir", "", "自动证书持久化目录")
 	accept := flag.Bool("accept-tos", false, "同意 Let's Encrypt 服务条款")
 	flag.Parse()
-	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(*owner, "SHA256:"))
-	if err != nil || len(raw) != 32 || !strings.HasPrefix(*owner, "SHA256:") {
-		log.Fatal("必须指定 -admin SHA256:...，从手机添加电脑页复制")
+	var handler http.Handler = newRendezvous()
+	if *owner != "" {
+		raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(*owner, "SHA256:"))
+		if err != nil || len(raw) != 32 || !strings.HasPrefix(*owner, "SHA256:") {
+			log.Fatal("旧版 -admin 要求合法的 SHA256 指纹，公共 v3 请省略该参数")
+		}
+		handler = newHub(*owner)
 	}
-	server := http.Server{Addr: *listen, Handler: newHub(*owner), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	var err error
+	server := http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	if *domain != "" {
 		if *cert != "" || *key != "" {
 			log.Fatal("自动证书和手动证书不能同时使用")

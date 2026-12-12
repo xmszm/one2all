@@ -12,7 +12,7 @@ import (
 // with the same phone identity and route policy. Never pool bootstrap codes.
 type poolKey struct {
 	phone, host, address, hub string
-	p2p                       bool
+	p2p, v3                   bool
 }
 type sharedConn struct {
 	ready  chan struct{}
@@ -43,7 +43,7 @@ func (p *clientPool) acquire(ctx context.Context, n node, code string, key ssh.S
 		go keepalive(c, done)
 		return c, fp, func() { close(done); c.Close() }, nil
 	}
-	k := poolKey{ssh.FingerprintSHA256(key.PublicKey()), n.HostKey, n.addr(), n.Hub, n.P2P}
+	k := poolKey{ssh.FingerprintSHA256(key.PublicKey()), n.HostKey, n.addr(), n.Hub, n.P2P, n.V3}
 	p.mu.Lock()
 	if p.entries == nil {
 		p.entries = make(map[poolKey]*sharedConn)

@@ -1,4 +1,4 @@
-// Package online implements the authenticated rendezvous for a single-owner Hub.
+// Package online implements public Signal v3 and legacy private Hub v2.
 // Invitations are short-lived. The Hub holds neither private keys nor SSH credentials.
 package online
 
@@ -29,7 +29,7 @@ const Path = "/one2all/v2"
 
 var encoding = base64.RawURLEncoding
 var ErrInvalid = errors.New("邀请无效、过期或已使用")
-var ErrDenied = errors.New("未获授权，请核对 Hub 地址与管理员指纹")
+var ErrDenied = errors.New("未获授权，请核对双方指纹和信令地址")
 var ErrOffline = errors.New("电脑未在此 Hub 上线")
 
 func URL(raw string) (string, error) {
@@ -40,7 +40,7 @@ func URL(raw string) (string, error) {
 			return "", errors.New("Hub 端口应为 1–65535")
 		}
 	}
-	if err != nil || strings.HasSuffix(u.Host, ":") || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Trim(u.Path, "/") != "" || len(raw) > 300 {
+	if err != nil || strings.ContainsAny(u.Host, ";|&$`!()<>\\'\"%") || strings.HasSuffix(u.Host, ":") || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Trim(u.Path, "/") != "" || len(raw) > 300 {
 		return "", errors.New("请填写 Hub 的 HTTPS 地址，例如 https://hub.example.com")
 	}
 	return "https://" + strings.ToLower(u.Host), nil

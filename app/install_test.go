@@ -72,17 +72,17 @@ func TestFirstInstallPicker(t *testing.T) {
 		t.Fatal(tt.Untracked(), tt.OwnedWrites())
 	}
 }
-func TestBrokerInstaller(t *testing.T) {
-	cmd := "one2all pair example.test:8883/ABCDEFGHIJKLMNOPQRSTUA"
+func TestV3Installer(t *testing.T) {
+	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
 	for i := range 3 {
 		got := installCommand(cmd, i)
-		if strings.Count(got, "example.test:8883/") != 1 {
+		if strings.Count(got, "o2p3:") != 1 {
 			t.Fatal(got)
 		}
 		if i == 0 && (!strings.HasPrefix(got, "powershell.exe -NoProfile") || strings.Contains(got, "$")) {
 			t.Fatal("parent shell could expand installer")
 		}
-		for _, s := range []string{cmd + ";echo", cmd + "&", strings.Replace(cmd, "example", "foo$bar", 1), cmd + "\n"} {
+		for _, s := range []string{cmd + ";echo", cmd + "&", strings.Replace(cmd, "o2p3", "foo$bar", 1), cmd + "\n"} {
 			if installCommand(s, i) != "" {
 				t.Fatal("shell metacharacters")
 			}

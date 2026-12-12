@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.6.2 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.6.2/io.github.xmszm.one2all-0.6.2-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.6.2) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.6.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.7.0 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.7.0/io.github.xmszm.one2all-0.7.0-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,32 +16,27 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.6.2 预览版**，电脑端与 Hub 沿用 **v0.6.0**，APK 使用 one2all 独立发布签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前手机端、电脑端及 Hub 均为 **v0.7.0 预览版**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
 
-**v0.6.2 沿用 v0.5.2 的包名和签名，可从 v0.5.2、v0.6.0 或 v0.6.1 覆盖升级，不会覆盖 v0.5.1 或更早版本。** 以下迁移提醒仅适用于旧包。 新包名为 `io.github.xmszm.one2all`，与旧版同名同图标，可在系统应用信息中核对版本。请保留旧版；本机身份、配对、模型密钥和设置不会自动迁移。新应用需要重新配对电脑。自建 Hub 绑定旧手机指纹，切换管理员前请先确认旧身份仍可用。
+**v0.7.0 沿用 v0.5.2 起的包名和签名，可从 v0.6.x 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.7.0 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
 打开 **设置 → 版本更新** 可离线阅读说明或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次。v0.5.1 已移除 v0.5.0 的应用内 APK 下载、安装功能及相应权限，改为点击后打开 GitHub 发布页。
 
-**信令服务**：在设置中选「one2all」使用固定域名 `mqtt.xmszm.top:8883`（需域名所有者部署，非公共账号）；选「自定义」可使用 [flespi](docs/mqtt.md#flespi)、通用 MQTT 或临时 Hub。测试通过后，新邀请会默认使用所选地址。可随时切回原有设置，不改写旧设备的信令、配对或会话。没有内置的共享公网账号。自建可参考 [Mosquitto 通用部署及迁移](deploy/mqtt/README.md)。
-
-**跨网常驻**：[配置 EMQX Cloud 或其他 MQTT TLS 服务](docs/mqtt.md)，无需另建 Hub。手机和电脑各用一个客户端账号，授权一次后可关闭配对窗口。旧的局域网节点不会被自动重启。
-
-**临时共享**：[Linux 信令 Hub 一键安装](hub/README.md#linux-一键安装)，支持独立 HTTPS 域名或已有反向代理，无需 Docker。此版不再提供数据中继，公网可用性取决于两端的直连条件。
+**跨网使用 Signal v3**：免账号，不需要用户名、密码、Token 或填写 IP。`mqtt.xmszm.top` 仅是保留的域名，协议是 WSS 443。**内置服务尚待运营方完成 DNS 和部署，当前可先用局域网或[自建 Signal v3](hub/README.md)**。设置 → 信令服务可切换自定义 HTTPS 地址；普通用户无需改设置。没有数据中继。
 
 ## 第一次连接
 
-1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。手机和电脑连到同一个可信局域网。
-2. 打开 **电脑 → 添加电脑 → 局域网**。按电脑系统选 **Windows** 或 **Mac / Linux**，点 **复制命令**。保持这个面板打开。
-3. 在自己电脑的 **CMD / PowerShell** 或 **macOS / Linux 终端**粘贴运行。命令会从本仓库对应版本的 GitHub Release 下载脚本和电脑端，分别验证 SHA-256，不需要安装 Git、Go 或预先配置 `one2all` 命令。
-4. 核对电脑显示的手机指纹与手机上的指纹完全一致，再输入 `yes`。配对成功后，点设备名称进入终端；点右侧 **监控** 查看负载；点终端顶部设备名切换会话。
+1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。「电脑 → 添加电脑」默认跨网络，点击「生成在线邀请」。只需要同一 Wi-Fi 时可选「局域网」，不依赖信令。
+2. 选择 **Windows** 或 **Mac / Linux**，复制命令，在自己电脑的 CMD / PowerShell 或 macOS / Linux 终端执行。安装命令从 GitHub 下载并校验脚本和电脑端，无需 Git、Go 或预装 SSH。若已经可以运行 v0.7.0 的 `one2all`，可直接复制短命令 `one2all pair o2p3:…`。
+3. 电脑核对手机公钥指纹和权限，输入 `yes`，按提示选择是否登录自启。跨网邀请还需在手机核对电脑指纹后批准。配对完成后可关闭配对窗口，电脑后台运行。下次手机点击电脑连接，无需重复配对。未部署或网络受限时不保证跨网直连。
 
 > **只执行自己手机刚生成的命令。** 该命令包含 10 分钟有效的邀请，可能留在剪贴板和终端历史中，请勿转发。配对成功后，手机获得当前电脑用户的 Shell、命令执行和文件访问权限。邀请过期不会撤销已有授权。请使用普通用户，不要以管理员或 root 身份运行。
 
-**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.6.0)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **仅复制 one2all 短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.7.0)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **仅复制 one2all 短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
 
 ## 能做什么
 
@@ -51,22 +46,20 @@
 
 ## 连接方式
 
-**MQTT 常驻模式**：第三方信令配对见[配置指南](docs/mqtt.md)。终端、监控和只读 Agent 共享同一身份和线路策略的 SSH 连接。可与已配对 LAN 使用同一节点的会话池。以下两种原有入口仍可单独使用。
-
-| | 局域网 `link` | 跨网络 `join`（预览） |
+| | 局域网 `link` | 跨网络 `pair` |
 |---|---|---|
-| 网络要求 | 电脑能回连手机，手机能访问电脑 TCP 2222 | 双方能访问同一个 v2 信令 Hub 并建立 UDP 直连 |
-| 连接路径 | 手机直接 SSH 到电脑 | Hub 只交换签名信令，SSH 走 P2P 直连 |
-| 生命周期 | 后台运行，支持登录自启 | 前台共享，需保持电脑窗口打开，Ctrl+C 结束 |
-| 配对 | 手机签收后保存公钥 | 双方确认指纹，仅本次共享，不修改局域网授权 |
+| 网络要求 | 能互相访问的可信局域网 | 同一 Signal v3 服务与 UDP 直连能力 |
+| 业务路径 | LAN SSH | WebRTC 直连上的 SSH |
+| 授权 | 手机签收后在电脑记住公钥 | 双向指纹确认、独立寻址密钥，单台电脑一个跨网管理员 |
+| 生命周期 | 后台运行 | 与局域网共用同一个常驻进程，手机断开后可重连 |
 
-优先已配对的局域网地址，跨网只使用 P2P，直连失败不走中继。旧 `join` 前台共享仍使用独立会话进程。v0.4.3 使用旧中继协议，不能与 v2 混用。请同时升级手机、电脑和 [Hub](hub/README.md)，重新生成跨网邀请。更换 Android 包名后需重新配对。
+同一电脑按主机指纹合并记录。LAN 与跨网分别授权；要使用两条线路，需在同一可信局域网额外做一次 LAN 配对。优先使用已有 LAN 地址，不可达时再通过信令尝试 P2P。终端、监控、只读 Agent 复用 SSH 连接。旧版 HTTPS v2 的临时 `join` 仅为兼容保留，与 v3 分开运行。详见[协议及测试](docs/mesh-preview.md)。
 
 ## 下载与管理
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.6.2-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.6.2) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.7.0-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.7.0) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 
@@ -74,8 +67,8 @@
 
 安装脚本使用当前用户目录，不修改系统 PATH。当前版本可执行文件位置：
 
-- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.6.0\one2all.exe`
-- macOS / Linux：`~/.local/share/one2all/v0.6.0/one2all`
+- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.7.0\one2all.exe`
+- macOS / Linux：`~/.local/share/one2all/v0.7.0/one2all`
 
 以下示例假设已把可执行文件所在目录加入 PATH，否则请使用完整路径。**管理现有节点时使用启动它的那份程序。**
 
@@ -83,9 +76,10 @@
 one2all info             查看配置目录和主机指纹
 one2all key list         查看允许的手机公钥
 one2all status           打印当前电脑资源数据
-one2all mqtt status      查看本机 MQTT 授权
-one2all mqtt off         撤销本机 MQTT 授权
-one2all autostart off    取消 Windows 登录自启
+one2all signal status    查看本机跨网授权和信令地址
+one2all signal off       撤销本机跨网授权，不影响独立局域网授权
+one2all signal use https://signal.example.com    更换 v3 信令，手机上也要长按对应设备更换
+one2all autostart off    取消登录自启
 one2all stop             结束后台节点及其会话
 ```
 

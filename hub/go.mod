@@ -6,11 +6,11 @@ require (
 	github.com/coder/websocket v1.8.14
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.64.0
+	golang.org/x/time v0.14.0
 	one2all/core v0.0.0
 )
 
 require (
-	github.com/eclipse/paho.golang v0.24.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/pion/datachannel v1.6.4 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
@@ -31,7 +31,6 @@ require (
 	github.com/wlynxg/anet v0.0.5 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
-	golang.org/x/time v0.14.0 // indirect
 )
 
 replace one2all/core => ../core

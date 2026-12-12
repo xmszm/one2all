@@ -136,7 +136,7 @@ func (a *app) addForm() {
 				ui.Text("添加电脑").Style(title, s.Grow(1))
 				ui.ButtonBase().Style(s.Height(44), s.Padding(0, 8), s.TextColor(brand)).OnClick(func() { a.adding.Set(false) }).Children(func() { ui.Text("取消") })
 			})
-			segmented(a.network.mode, "连接方式", "局域网", "跨网络", "MQTT")
+			segmented(a.network.mode, "连接方式", "局域网", "跨网络")
 			ui.Show(func() bool { return a.network.mode.Get() != 0 }, a.onlineForm, a.lanForm)
 		})
 	})

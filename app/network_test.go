@@ -51,7 +51,7 @@ func TestOnlineSheet(t *testing.T) {
 	if !tt.HasText("跨网络") || !tt.HasText("生成在线邀请") || tt.HasText("改用地址和配对码") {
 		t.Fatal(tt.Texts())
 	}
-	if !tt.HasText("不中继") || !tt.HasText("Cloudflare STUN") || tt.HasText("尝试 P2P 直连") {
+	if !tt.HasText("一次配对，无需账号") || !tt.HasText("不中继") || !tt.HasText("Cloudflare STUN") || tt.HasText("尝试 P2P 直连") {
 		t.Fatal(tt.Texts())
 	}
 	n.address.Set("http://hub.test")
@@ -62,10 +62,10 @@ func TestOnlineSheet(t *testing.T) {
 	a.linkErr.Set("")
 	n.busy.Set(true)
 	a.platform.Set(2)
-	a.linkCmd.Set("one2all join o2n2:test")
+	a.linkCmd.Set("one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA")
 	tt.Advance(time.Second)
 	press(t, tt, "复制邀请命令")
-	if tt.Clipboard() != "one2all join o2n2:test" {
+	if tt.Clipboard() != "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA" {
 		t.Fatal("wrong clipboard")
 	}
 	a.linkCmd.Set("")
@@ -183,7 +183,7 @@ func TestPeerCommandInstallsMatchingNode(t *testing.T) {
 	tt.Frame()
 	a.adding.Set(true)
 	n.busy.Set(true)
-	cmd := "one2all join o2n2:demo"
+	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
 	a.linkCmd.Set(cmd)
 	tt.Advance(time.Second)
 	press(t, tt, "复制邀请命令")

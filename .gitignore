@@ -26,8 +26,8 @@
 *.pid
 host_ed25519*
 authorized_keys*
-mqtt-owner.dat
-.mqtt-owner-*
+*-owner.dat
+.*-owner-*
 preferences.json
 local.properties
 *.sqlite*

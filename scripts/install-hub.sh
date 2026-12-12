@@ -2,19 +2,18 @@
 # one2all signaling Hub, Linux/systemd only. Does not edit any reverse proxy.
 set -eu
 umask 077
-version=v0.6.0
+version=v0.7.0
 base=https://github.com/xmszm/one2all/releases/download/$version
 usage() {
-    echo 'Usage: sh install-hub.sh --admin SHA256:... --domain hub.example.com (--accept-tos | --proxy) [--check]'
+    echo 'Usage: sh install-hub.sh [--domain mqtt.xmszm.top] (--accept-tos | --proxy) [--check]'
     echo '  --accept-tos: agree to Let’s Encrypt terms; use a dedicated domain and TCP 443.'
     echo '  --proxy: listen only on 127.0.0.1:8787 behind your own HTTPS proxy.'
     echo '  --check: verify download and configuration only; make no system changes.'
 }
 die() { echo "one2all: $*" >&2; exit 1; }
-admin= domain= mode= check=no
+domain=mqtt.xmszm.top mode= check=no
 while [ $# -gt 0 ]; do
     case $1 in
-        --admin) [ $# -ge 2 ] || die 'missing fingerprint'; admin=$2; shift;;
         --domain) [ $# -ge 2 ] || die 'missing domain'; domain=$2; shift;;
         --accept-tos|--proxy) [ -z "$mode" ] || die 'choose exactly one TLS mode'; mode=$1;;
         --check) check=yes;;
@@ -25,8 +24,6 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$mode" ] || { usage; exit 2; }
 export LC_ALL=C
-case $admin in *[!A-Za-z0-9:/+]*) die 'invalid admin fingerprint';; esac
-printf '%s\n' "$admin" | grep -Eq '^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$' || die 'copy the complete SHA256 fingerprint from the phone'
 case $domain in ''|*[!a-z0-9.-]*) die 'invalid domain';; esac
 [ ${#domain} -le 253 ] && printf '%s\n' "$domain" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$' || die 'use a lowercase DNS name without https://, port or path'
 [ "$(uname -s)" = Linux ] || die 'Linux required'
@@ -66,7 +63,7 @@ Description=one2all signaling Hub $version
 After=network-online.target
 Wants=network-online.target
 [Service]
-ExecStart=$bin -admin $admin $opts
+ExecStart=$bin $opts
 DynamicUser=yes
 StateDirectory=$name
 StateDirectoryMode=0700
@@ -97,7 +94,7 @@ if [ -n "$cap" ]; then
     health=$(curl -q -fsS --noproxy '*' --resolve "$domain:443:127.0.0.1" --retry 2 --retry-connrefused --max-time 65 "https://$domain/one2all/healthz") || health=''
 else
     health=$(curl -q -fsS --noproxy '*' --retry 2 --retry-connrefused --max-time 8 http://127.0.0.1:8787/one2all/healthz) || health=''
-    echo 'Configure your HTTPS proxy: /one2all/v2 (WebSocket) -> 127.0.0.1:8787; keep the path.'
+    echo 'Configure your HTTPS proxy: /one2all/v3 (WebSocket) -> 127.0.0.1:8787; keep the path.'
 fi
-[ "$health" = one2all-signal-v2 ] || die 'service installed but health check failed. Inspect: journalctl -u one2all-hub -n 40'
+[ "$health" = one2all-signal-v3 ] || die 'service installed but health check failed. Inspect: journalctl -u one2all-hub -n 40'
 printf 'Local health OK. Phone URL after DNS/TLS setup: https://%s\n' "$domain"

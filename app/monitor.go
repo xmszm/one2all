@@ -67,7 +67,7 @@ func (a *app) monitorFor(n node) *monitor {
 		m = newMonitor(n)
 		a.monitors[n.id()] = m
 	} else {
-		if old := m.node(); old.Hub != n.Hub || old.Host != n.Host || old.Port != n.Port || old.P2P != n.P2P {
+		if old := m.node(); old.Hub != n.Hub || old.Host != n.Host || old.Port != n.Port || old.P2P != n.P2P || old.V3 != n.V3 {
 			m.stop()
 		}
 		m.n.Store(&n)

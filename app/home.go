@@ -231,6 +231,9 @@ func (a *app) deviceDialogs() {
 					pin = "取消置顶"
 				}
 				item(pin, pinIcon, func() { a.updateDevice(n.id(), func(v *node) { v.Pinned = !v.Pinned }) })
+				if n.V3 {
+					item("改用当前信令", signalIcon, func() { a.moving.Set(true) })
+				}
 				item("移除设备", trashIcon, func() { a.removing.Set(true) })
 			})
 		})
@@ -250,6 +253,9 @@ func (a *app) deviceDialogs() {
 			ui.PrimaryButton("保存").Style(s.Height(48)).Disabled(func() bool { return strings.TrimSpace(a.alias.Get()) == "" }).OnClick(submit)
 		})
 	})
+	ui.AlertDialog(a.moving, "更换这台电脑的信令？", func() string {
+		return "仅更改重连地址，不更换密钥。请先在电脑执行 one2all signal use " + a.network.preferred.Get().endpoint()
+	}, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "更换", OnClick: func() { a.moveSignal(a.selected.id()) }})
 	ui.AlertDialog(a.removing, "移除这台设备？", "将断开本机连接并清除本机草稿，不会终止电脑上的会话或撤销公钥。", ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "移除", Destructive: true, OnClick: func() { a.remove(a.selected.id()) }})
 }
 
@@ -284,8 +290,8 @@ func (a *app) release(id string) {
 }
 
 func (a *app) remove(id string) {
-	if m := a.monitors[id]; a.live && m != nil && m.node().unified() {
-		forgetMQTT(id)
+	if m := a.monitors[id]; a.live && m != nil && m.node().V3 {
+		forgetBinding(id)
 	}
 	a.release(id)
 	if len(a.nodes.Peek()) == 1 {

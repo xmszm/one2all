@@ -39,12 +39,13 @@ type node struct {
 	HostKey string `json:"hostKey,omitempty"`
 	Hub     string `json:"hub,omitempty"`
 	P2P     bool   `json:"signalV2,omitempty"`
+	V3      bool   `json:"signalV3,omitempty"`
 }
 
 func (n node) addr() string {
 	if n.Host == "" && n.Hub != "" {
-		if n.unified() {
-			return "MQTT · " + strings.TrimPrefix(n.Hub, "mqtts://")
+		if !strings.HasPrefix(n.Hub, "https://") {
+			return "旧跨网授权 · 需重新邀请"
 		}
 		return "在线 · " + strings.TrimPrefix(n.Hub, "https://")
 	}
@@ -190,7 +191,7 @@ func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, pee
 		return nil, "", errors.New("设备没有可用地址")
 	}
 	// A v1 record is not consent to share ICE addresses with a signaling service.
-	if !n.P2P {
+	if !n.P2P || !strings.HasPrefix(n.Hub, "https://") {
 		return nil, "", fatalError{errors.New("请用信令版重新邀请这台电脑")}
 	}
 	direct, err := peer(ctx)

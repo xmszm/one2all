@@ -70,9 +70,9 @@ const (
 	peerRoute   = "P2P 直连"
 )
 
-// Only MQTT is hosted by the LAN process. A legacy join owns a separate PTY pool.
+// Signal v3 is hosted by the LAN process. A legacy join owns a separate PTY pool.
 func sessionTarget(n node, route string) node {
-	if n.unified() {
+	if n.V3 {
 		return n
 	}
 	switch route {

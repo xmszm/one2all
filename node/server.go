@@ -24,6 +24,7 @@ import (
 type server struct {
 	cfg   *ssh.ServerConfig
 	sess  *sessions
+	pools *sync.Map // SSH public key fingerprint -> session table
 	probe *prober
 	shell string
 }
@@ -89,7 +90,7 @@ func startNode(o nodeOptions) (*server, net.Listener, error) {
 			return nil, nil, err
 		}
 	}
-	srv := &server{sess: &sessions{shell: sh, m: map[string]*session{}}, probe: &prober{}, shell: sh}
+	srv := &server{pools: new(sync.Map), probe: &prober{}, shell: sh}
 	srv.cfg = &ssh.ServerConfig{
 		ServerVersion: sharedBanner,
 		PublicKeyCallback: func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
@@ -168,6 +169,17 @@ func lanIPs() []string {
 	return out
 }
 
+func (srv *server) forPhone(fp string) *server {
+	if srv.pools == nil {
+		return srv
+	}
+	table := &sessions{shell: srv.shell, m: map[string]*session{}}
+	if fp != "" && fp != "pairing-code" {
+		v, _ := srv.pools.LoadOrStore(fp, table)
+		table = v.(*sessions)
+	}
+	return &server{sess: table, probe: srv.probe, shell: srv.shell}
+}
 func (srv *server) handleConn(nc net.Conn) {
 	defer nc.Close()
 	nc.SetDeadline(time.Now().Add(12 * time.Second))
@@ -179,6 +191,7 @@ func (srv *server) handleConn(nc net.Conn) {
 	who := fmt.Sprintf("%s@%s", sc.User(), sc.RemoteAddr())
 	log.Printf("连接 %s（%s）", who, sc.Permissions.Extensions["fp"])
 	go ssh.DiscardRequests(reqs)
+	owner := srv.forPhone(sc.Permissions.Extensions["fp"])
 	for nch := range chans {
 		if nch.ChannelType() != "session" {
 			nch.Reject(ssh.UnknownChannelType, "only session channels are supported")
@@ -188,7 +201,7 @@ func (srv *server) handleConn(nc net.Conn) {
 		if err != nil {
 			continue
 		}
-		go srv.handleSession(ch, creqs)
+		go owner.handleSession(ch, creqs)
 	}
 	log.Printf("断开 %s", who)
 }

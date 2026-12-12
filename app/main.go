@@ -41,10 +41,10 @@ type app struct {
 	rooms              *ui.Signal[[]*room]
 	active             *ui.Signal[*room]
 
-	switching, managing, renaming, removing *ui.Signal[bool]
-	selected                                node
-	alias                                   *ui.Signal[string]
-	detail                                  *monitor
+	switching, managing, renaming, removing, moving *ui.Signal[bool]
+	selected                                        node
+	alias                                           *ui.Signal[string]
+	detail                                          *monitor
 
 	// 添加电脑：手机生成命令，电脑执行就连上。
 	network    *networkUI
@@ -70,7 +70,7 @@ func newApp(nodes []node, save func([]node)) *app {
 		nodes: ui.NewSignalFunc(nodes, slices.Equal), save: save,
 		router: ui.NewRouter("/"), tab: ui.NewSignal(0), appearance: ui.NewSignal(0), query: ui.NewSignal(""), fontSize: ui.NewSignal(14.0),
 		autoRetry: ui.NewSignal(true), haptics: ui.NewSignal(true), rooms: ui.NewSignalFunc([]*room(nil), slices.Equal), active: ui.NewSignal[*room](nil),
-		switching: ui.NewSignal(false), managing: ui.NewSignal(false), renaming: ui.NewSignal(false), removing: ui.NewSignal(false), alias: ui.NewSignal(""),
+		switching: ui.NewSignal(false), managing: ui.NewSignal(false), renaming: ui.NewSignal(false), removing: ui.NewSignal(false), moving: ui.NewSignal(false), alias: ui.NewSignal(""),
 		adding: ui.NewSignal(false),
 		name:   ui.NewSignal(""), host: ui.NewSignal(""), port: ui.NewSignal(""), code: ui.NewSignal(""),
 		formErr:  ui.NewSignal(""),
@@ -170,7 +170,7 @@ func (a *app) view() {
 	// 面板关掉就不再等电脑连回来。
 	ui.Watch(func() bool { return a.adding.Get() }, func(on, _ bool) {
 		if !on {
-			a.network.mqtt.password.Set("")
+			a.linkCmd.Set("")
 			a.network.cancelPending()
 			a.stopLink()
 			a.gen++
@@ -185,7 +185,7 @@ func (a *app) openAdd() {
 	a.code.Set("")
 	a.formErr.Set("")
 	a.manual.Set(false)
-	mode := a.network.preferred.Peek().mode()
+	mode := 1
 	unchanged := a.network.mode.Peek() == mode
 	a.adding.Set(true)
 	a.network.mode.Set(mode)
@@ -250,7 +250,7 @@ func uniqueDevices(in []node) []node {
 			}
 			n.Pinned = n.Pinned || old.Pinned
 			if n.Hub == "" {
-				n.Hub, n.P2P = old.Hub, old.P2P
+				n.Hub, n.P2P, n.V3 = old.Hub, old.P2P, old.V3
 			}
 			if n.Host == "" {
 				n.Host, n.Port = old.Host, old.Port
@@ -276,7 +276,7 @@ func (a *app) remember(n node) {
 		if old.HostKey != "" {
 			n.Name = old.Name
 			if n.Hub == "" {
-				n.Hub, n.P2P = old.Hub, old.P2P
+				n.Hub, n.P2P, n.V3 = old.Hub, old.P2P, old.V3
 			}
 			if n.Host == "" {
 				n.Host, n.Port = old.Host, old.Port
