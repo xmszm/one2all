@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.6.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 添加电脑新增 MQTT。使用自有 TLS 服务和独立客户端账号，双端核对指纹后长期授权。电脑可用 one2all mqtt off 撤销。\n- 常驻节点的 MQTT 与已配对局域网共用终端会话。终端、监控和 Agent 可复用 SSH 连接，断线后尝试恢复原会话。没有业务中继。\n- Windows 安装命令兼容 CMD 和 PowerShell，Mac / Linux 共用 curl。已有节点可直接复制短命令。旧版节点不会被自动停止。\n- 旧版 HTTPS Hub 仍使用前台临时共享。此版未完成公网蜂窝网络和所有系统的真机验证。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24437656,
+        "digest": "sha256:81e1e4c191b7cb0ee7a1084f969c925f1b415e2597ee04e1b428b1721a1f97c0"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.5.2",
     "draft": false,
     "prerelease": true,
