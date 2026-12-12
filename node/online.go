@@ -90,7 +90,7 @@ func onlineSSH(host ssh.Signer, owner string) *ssh.ServerConfig {
 }
 
 // The registration can reconnect without terminating an established direct
-// channel. Only the foreground join process owns the SSH server and its leases.
+// channel. The owning process or a local revocation controls the connection lifetime.
 func (srv *server) meshHandler(ctx context.Context, opts mesh.Options) online.AnswerFunc {
 	slots := make(chan struct{}, 16)
 	return func(setup context.Context, offer string, send func(string) error) error {

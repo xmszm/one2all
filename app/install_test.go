@@ -59,7 +59,7 @@ func TestFirstInstallPicker(t *testing.T) {
 	cmd := "one2all link o2a2:abc"
 	a.linkCmd.Set(cmd)
 	tt.Advance(time.Second)
-	for i, label := range []string{"Windows", "Mac / Linux", "已安装"} {
+	for i, label := range []string{"Windows", "Mac / Linux"} {
 		if i > 0 {
 			press(t, tt, label)
 		}
@@ -70,5 +70,22 @@ func TestFirstInstallPicker(t *testing.T) {
 	}
 	if len(tt.Untracked())+len(tt.OwnedWrites()) != 0 {
 		t.Fatal(tt.Untracked(), tt.OwnedWrites())
+	}
+}
+func TestBrokerInstaller(t *testing.T) {
+	cmd := "one2all pair example.test:8883/ABCDEFGHIJKLMNOPQRSTUA"
+	for i := range 3 {
+		got := installCommand(cmd, i)
+		if strings.Count(got, "example.test:8883/") != 1 {
+			t.Fatal(got)
+		}
+		if i == 0 && (!strings.HasPrefix(got, "powershell.exe -NoProfile") || strings.Contains(got, "$")) {
+			t.Fatal("parent shell could expand installer")
+		}
+		for _, s := range []string{cmd + ";echo", cmd + "&", strings.Replace(cmd, "example", "foo$bar", 1), cmd + "\n"} {
+			if installCommand(s, i) != "" {
+				t.Fatal("shell metacharacters")
+			}
+		}
 	}
 }

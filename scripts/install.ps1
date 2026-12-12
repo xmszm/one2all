@@ -1,8 +1,8 @@
 # one2all user-local installer. Run in Windows PowerShell 5.1 or PowerShell 7.
-param([Parameter(Mandatory=$true)][ValidateSet('link','join','help')][string]$Action, [string]$Invitation)
+param([Parameter(Mandatory=$true)][ValidateSet('link','join','pair','help')][string]$Action, [string]$Invitation)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$version = 'v0.5.0'
+$version = 'v0.6.0'
 $base = "https://github.com/xmszm/one2all/releases/download/$version"
 $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($cpu -notin 'AMD64','ARM64') { throw "Unsupported CPU: $cpu" }

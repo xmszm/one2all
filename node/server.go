@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -49,6 +50,19 @@ func runNode(args []string) error {
 	if err != nil {
 		return err
 	}
+	dir, err := configDir()
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	key, err := loadHostKey(dir)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go srv.watchOwner(ctx, dir, key)
 	writePID("node.pid")
 	srv.serve(ln)
 	return nil
@@ -77,7 +91,7 @@ func startNode(o nodeOptions) (*server, net.Listener, error) {
 	}
 	srv := &server{sess: &sessions{shell: sh, m: map[string]*session{}}, probe: &prober{}, shell: sh}
 	srv.cfg = &ssh.ServerConfig{
-		ServerVersion: "SSH-2.0-one2all",
+		ServerVersion: sharedBanner,
 		PublicKeyCallback: func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 			fp := ssh.FingerprintSHA256(key)
 			if keys.allowed(key) {

@@ -28,7 +28,3 @@ func isOne2all(pid int) bool {
 	proc, err := os.FindProcess(pid)
 	return err == nil && proc.Signal(syscall.Signal(0)) == nil
 }
-
-// TODO: Linux 用 systemd --user，macOS 用 launchd。
-func setAutostart(string, []string) error { return errAutostartUnsupported }
-func removeAutostart() error              { return errAutostartUnsupported }

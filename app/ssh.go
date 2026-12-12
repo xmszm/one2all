@@ -43,6 +43,9 @@ type node struct {
 
 func (n node) addr() string {
 	if n.Host == "" && n.Hub != "" {
+		if n.unified() {
+			return "MQTT · " + strings.TrimPrefix(n.Hub, "mqtts://")
+		}
 		return "在线 · " + strings.TrimPrefix(n.Hub, "https://")
 	}
 	return net.JoinHostPort(n.Host, strconv.Itoa(n.Port))
@@ -122,7 +125,10 @@ func connectionRoute(cl *ssh.Client) string {
 // 针在这一步记住刚才的公钥，下次不用配对码。返回主机指纹。
 func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Client, string, error) {
 	return dialRoutes(ctx, n, code, signer, func(ctx context.Context) (net.Conn, error) {
-		signal := online.Client{Hub: n.Hub, Key: signer}
+		signal, err := n.provider(signer)
+		if err != nil {
+			return nil, err
+		}
 		return (mesh.Options{STUN: mesh.PublicSTUN}).Dial(ctx, func(ctx context.Context, sdp string) (string, error) { return signal.Exchange(ctx, n.HostKey, sdp) })
 	})
 }
@@ -255,24 +261,24 @@ func authFailure(err error, code string) error {
 // startShell 开一个带终端的会话（默认进入 main，也可以接入指定会话），
 // 把它接到 t 上。会话结束时 exited 收到一个值：true 是电脑上的 shell 自己退出了，
 // false 是连接断了（这时会话还在电脑上跑，重连就回去）。
-func startShell(c *ssh.Client, t *term.Terminal, name string) (exited <-chan bool, err error) {
-	sess, err := c.NewSession()
+func startShell(ctx context.Context, c *ssh.Client, t *term.Terminal, name string) (exited <-chan bool, err error) {
+	sess, closeSession, err := sessionWithContext(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	cols, rows := t.Size()
 	if err := sess.RequestPty("xterm-256color", rows, cols, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
-		sess.Close()
+		closeSession()
 		return nil, err
 	}
 	stdin, err := sess.StdinPipe()
 	if err != nil {
-		sess.Close()
+		closeSession()
 		return nil, err
 	}
 	stdout, err := sess.StdoutPipe()
 	if err != nil {
-		sess.Close()
+		closeSession()
 		return nil, err
 	}
 	sess.Stderr = t
@@ -284,7 +290,7 @@ func startShell(c *ssh.Client, t *term.Terminal, name string) (exited <-chan boo
 		err = errors.New("会话名称无效")
 	}
 	if err != nil {
-		sess.Close()
+		closeSession()
 		return nil, err
 	}
 	t.Attach(stdin, func(cols, rows int) { sess.WindowChange(rows, cols) })
@@ -294,7 +300,7 @@ func startShell(c *ssh.Client, t *term.Terminal, name string) (exited <-chan boo
 		err := sess.Wait()
 		var ee *ssh.ExitError
 		ch <- err == nil || errors.As(err, &ee)
-		sess.Close()
+		closeSession()
 	}()
 	return ch, nil
 }

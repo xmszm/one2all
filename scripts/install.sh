@@ -2,8 +2,8 @@
 # Install for this user only. The invitation is local argv, never a query string.
 set -eu
 umask 077
-case ${1-} in link|join|help) ;; *) echo 'Expected link, join or help' >&2; exit 2;; esac
-version=v0.5.0
+case ${1-} in link|join|pair|help) ;; *) echo 'Expected link, join, pair or help' >&2; exit 2;; esac
+version=v0.6.0
 base="https://github.com/xmszm/one2all/releases/download/$version"
 case $(uname -s) in Linux) os=linux;; Darwin) os=darwin;; *) echo 'Unsupported OS' >&2; exit 1;; esac
 case $(uname -m) in x86_64|amd64) cpu=amd64;; aarch64|arm64) cpu=arm64;; *) echo 'Unsupported CPU' >&2; exit 1;; esac
@@ -13,7 +13,7 @@ exe="$dir/one2all"
 mkdir -p "$dir"
 tmp=$(mktemp -d "$dir/download.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 180 "$base/$1" -o "$tmp/$1"; }
+fetch() { curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 180 "$base/$1" -o "$tmp/$1"; }
 case $asset in
     one2all-linux-amd64) expected='@one2all-linux-amd64@';;
     one2all-linux-arm64) expected='@one2all-linux-arm64@';;

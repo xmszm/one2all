@@ -25,4 +25,4 @@ Android 源码在 `app/mygo.json` 的 `android.identifier` 固定为 `io.github.
 
 ## 仅 Android 修订
 
-只改手机端时，更新 `app/mygo.json` 和 `CHANGELOG.md`，不用重发电脑节点。将上一个已发布版本的 `install.sh` 和 `install.ps1` 放在 `dist/v0.5.0/`，先核对其与原 Release 的 SHA-256 相符，再运行 `python scripts/package.py android-metadata v0.5.0` 和 `python scripts/package.py android-release`。发布前核对最终 APK 权限、应用 ID、递增版本号及签名是否与同包名的上一版一致，确认没有请求应用安装权限。仅在 Release 公开后才更新备用索引。
+只改手机端时，更新 `app/mygo.json` 和 `CHANGELOG.md`，不用重发电脑节点。将上一个已发布版本的 `install.sh` 和 `install.ps1` 放在 `dist/v0.6.0/`，先核对其与原 Release 的 SHA-256 相符，再运行 `python scripts/package.py android-metadata v0.6.0` 和 `python scripts/package.py android-release`。发布前核对最终 APK 权限、应用 ID、递增版本号及签名是否与同包名的上一版一致，确认没有请求应用安装权限。仅在 Release 公开后才更新备用索引。

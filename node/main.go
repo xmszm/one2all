@@ -11,6 +11,8 @@ const usage = `one2all — 电脑上的针
 
 用法:
   one2all node [-listen :2222] [-shell 路径]   运行针（SSH 服务 + 探针 + 会话保持）
+  one2all pair <邀请>                          MQTT 长期授权，需电脑和手机双向确认
+  one2all mqtt status|off                     查看或撤销本机 MQTT 授权
   one2all join <邀请>                          前台 P2P 直连，不中继；Ctrl+C 停止共享
   one2all link <令牌>                          执行手机「添加电脑」里复制的命令就连上（针没运行会在后台启动）
   one2all start [-listen :2222]                在后台运行针，并设为登录后自动启动
@@ -37,6 +39,10 @@ func main() {
 	switch os.Args[1] {
 	case "node":
 		err = runNode(os.Args[2:])
+	case "pair":
+		err = runBrokerPair(os.Args[2:])
+	case "mqtt":
+		err = runBroker(os.Args[2:])
 	case "join":
 		err = runJoin(os.Args[2:])
 	case "link":

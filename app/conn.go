@@ -70,8 +70,11 @@ const (
 	peerRoute   = "P2P 直连"
 )
 
-// 当前两种入口由不同的进程托管会话。已有终端不能在重连时静默换到同名 shell。
+// Only MQTT is hosted by the LAN process. A legacy join owns a separate PTY pool.
 func sessionTarget(n node, route string) node {
+	if n.unified() {
+		return n
+	}
 	switch route {
 	case directRoute:
 		n.Hub = ""
@@ -194,28 +197,24 @@ func (r *room) connect(code string) {
 			post(func() { r.failed(fatalError{err}, false) })
 			return
 		}
-		cl, fp, err := dial(ctx, target, code, signer)
+		cl, fp, release, err := connections.acquire(ctx, target, code, signer)
 		if err != nil {
 			post(func() { r.failed(err, false) })
 			return
 		}
-		defer cl.Close()
-		stopClose := context.AfterFunc(ctx, func() { cl.Close() })
-		defer stopClose()
+		defer release()
 		if ctx.Err() != nil {
 			return
 		}
 		if reset {
 			r.term.Feed([]byte("\x1bc"))
 		}
-		exited, err := startShell(cl, r.term, r.name)
+		exited, err := startShell(ctx, cl, r.term, r.name)
 		if err != nil {
 			post(func() { r.failed(err, false) })
 			return
 		}
-		stop := make(chan struct{})
-		defer close(stop)
-		go keepalive(cl, stop)
+
 		post(func() {
 			r.busy.Set(false)
 			r.message.Set("")

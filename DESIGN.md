@@ -18,12 +18,16 @@ Keep device selection and the growing `ui.TextArea` above the bottom bar. Use `u
 Model configuration uses a searchable `mobile.Sheet` with a virtualized `ui.List`, retaining manual ID entry if discovery is unavailable. Keep the usage line compact and open the full breakdown on tap. Use the native `ui.Meter` only when the last input and a model limit are known.
 
 ## Connection setup
-Reuse `mobile.Sheet` with `ui.Segmented` for LAN vs Hub, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and the two approval choices, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and never render the online bearer invitation in the sheet. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
+Reuse `mobile.Sheet` with `ui.Segmented` for LAN, temporary Hub, or persistent MQTT, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and the two approval choices, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and never render the online bearer invitation in the sheet. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
 
-The second native `ui.Segmented` selects Windows, macOS/Linux or a preinstalled client. Reuse the standard clipboard action and show only the fingerprint, not the invitation. README images are generated with MyGo `ui.NewTester` and synthetic fixtures, not personal device captures.
+The second native `ui.Segmented` selects Windows or macOS/Linux. A separate native button copies just the CLI arguments with the executable name for a preinstalled node. Reuse the standard clipboard action and show only the fingerprint, not the invitation. README images are generated with MyGo `ui.NewTester` and synthetic fixtures, not personal device captures.
 
 ## D2 identity
 Use the approved folded A in `app/brand/light.svg` (black on light) and `app/brand/dark.svg` (white on dark). The reversed mark uses wider eyes and a more open counter, not an automatic filter. Both are original vector paths. `ui.Image` binds the settings mark to `Context.Theme().Dark`, independent of Android launcher's system night mode. `scripts/icons.py` renders the launcher assets from these sources. Keep the D2 silhouette in the 66dp adaptive safe circle.
+
+## MQTT pairing
+
+Use the existing mobile sheet, segmented control and three native TextInput controls (address, user, masked password). Standard Show, Text and Button handle errors, approval, fingerprints and copying. Keep the secret out of display text, preferences, URLs and release files. Device lines show active SSH route and request round-trip, not guessed network quality. No custom control or drawing is needed.
 
 ## P2P preview
 The cross-network sheet states the P2P-only policy and STUN disclosure in native `ui.Text`. There is no relay switch. Keep the existing route fields on the monitor and terminal. A v1 record is not consent to v2 signaling. Both LAN and P2P installers pin the matching release.

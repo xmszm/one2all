@@ -69,8 +69,9 @@ func detailHeader(m *monitor) {
 			ui.Icon(computer).Style(s.Width(21), s.Height(21), s.TextColor(brand))
 			ui.Text(m.node().addr()).Style(s.Grow(1), s.SingleLine(true), s.FontSize(15), s.FontWeight(s.Semibold))
 		})
+		ui.Show(func() bool { return m.latency.Get() != "" }, func() { infoRow("SSH 往返", m.latency.Get) })
 		if m.node().Hub != "" {
-			infoRow("Hub", func() string { return m.node().Hub })
+			infoRow("信令", func() string { return m.node().Hub })
 			infoRow("监控线路", func() string {
 				if v := m.route.Get(); v != "" {
 					return v

@@ -187,7 +187,15 @@ func (a *app) deviceRow(n node) {
 					ui.Text(n.Name).Style(sectionTitle, s.Grow(1), s.SingleLine(true))
 					stateLabel(m)
 				})
-				ui.Text(n.addr()).Style(secondary, s.SingleLine(true))
+				ui.Text(func() string {
+					if m.online.Get() && m.route.Get() != "" {
+						if latency := m.latency.Get(); latency != "" {
+							return m.route.Get() + " · " + latency + " · " + n.addr()
+						}
+						return m.route.Get() + " · " + n.addr()
+					}
+					return n.addr()
+				}).Style(secondary, s.SingleLine(true))
 				ui.Show(func() bool { return m.status.Get() != nil }, func() {
 					ui.Text(m.text(func(st *status.Status) string {
 						if !m.online.Get() {
@@ -275,6 +283,9 @@ func (a *app) release(id string) {
 }
 
 func (a *app) remove(id string) {
+	if m := a.monitors[id]; a.live && m != nil && m.node().unified() {
+		forgetMQTT(id)
+	}
 	a.release(id)
 	if len(a.nodes.Peek()) == 1 {
 		a.query.Set("")

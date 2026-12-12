@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -34,9 +33,7 @@ func runLink(args []string) error {
 	}
 	fmt.Printf("手机指纹：%s\n", ssh.FingerprintSHA256(o.Key))
 	fmt.Println("配对将允许这部手机以当前用户身份使用终端和文件，并在后台运行 SSH 节点。")
-	if runtime.GOOS == "windows" {
-		fmt.Println("Windows 登录后会自动启动；可用 autostart off 关闭。")
-	}
+	fmt.Println("登录后会自动启动（Linux 仅支持 XDG 桌面）；可用 autostart off 关闭。")
 	fmt.Print("请与手机上的指纹核对，输入 yes 授权：")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil || strings.TrimSpace(line) != "yes" {

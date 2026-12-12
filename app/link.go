@@ -98,20 +98,29 @@ func waitLink(ctx context.Context, ready func(cmd string)) (link.Answer, netip.A
 }
 
 func (a *app) copyCmd() {
-	cmd := installCommand(a.linkCmd.Peek(), a.platform.Peek())
+	a.copyFor(a.platform.Peek())
+}
+func (a *app) copyFor(platform int) {
+	cmd := installCommand(a.linkCmd.Peek(), platform)
 	if cmd == "" {
 		a.ctx.Toast("请重新生成命令")
 		return
 	}
 	a.ctx.Clipboard().SetText(cmd)
 	a.copied.Set(true)
+	if platform == 2 {
+		a.ctx.Toast("已复制，需电脑能直接运行本版 one2all")
+	}
+}
+func (a *app) shortCommand() {
+	ui.Button("仅复制 one2all 短命令").Style(s.Height(48), s.Width(s.Fill)).OnClick(func() { a.copyFor(2) })
 }
 func (a *app) platformPicker() {
-	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux", "已安装")
+	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux")
 	ui.Text(func() string {
 		switch a.platform.Get() {
 		case 0:
-			return "在 PowerShell 中粘贴。将从 GitHub 下载并校验电脑端，无需管理员权限。"
+			return "粘贴到 CMD 或 PowerShell。自动从 GitHub 下载并校验，无需管理员权限。"
 		case 1:
 			return "在终端中粘贴。将用 curl 从 GitHub 下载并校验电脑端，无需 sudo。"
 		}
@@ -127,8 +136,8 @@ func (a *app) addForm() {
 				ui.Text("添加电脑").Style(title, s.Grow(1))
 				ui.ButtonBase().Style(s.Height(44), s.Padding(0, 8), s.TextColor(brand)).OnClick(func() { a.adding.Set(false) }).Children(func() { ui.Text("取消") })
 			})
-			segmented(a.network.mode, "连接方式", "局域网", "跨网络")
-			ui.Show(func() bool { return a.network.mode.Get() == 1 }, a.onlineForm, a.lanForm)
+			segmented(a.network.mode, "连接方式", "局域网", "跨网络", "MQTT")
+			ui.Show(func() bool { return a.network.mode.Get() != 0 }, a.onlineForm, a.lanForm)
 		})
 	})
 }
@@ -140,7 +149,7 @@ func (a *app) lanForm() {
 		a.platformPicker()
 		ui.Show(func() bool { return a.linkCmd.Get() == "" && a.linkErr.Get() == "" }, func() { ui.Text("正在生成命令…").Style(secondary) })
 		ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
-			ui.Text("同一局域网内，核对手机指纹后输入 yes。授权包含终端和文件，节点将在后台运行，Windows 登录后自启。").Style(s.FontSize(14))
+			ui.Text("同一局域网内，核对手机指纹后输入 yes。授权包含终端和文件，节点将在后台运行，登录后自启（Linux 需桌面支持）。").Style(s.FontSize(14))
 			ui.Text(func() string {
 				offer, err := link.ParseOffer(a.linkCmd.Get())
 				if err != nil {
@@ -154,6 +163,7 @@ func (a *app) lanForm() {
 				}
 				return "复制命令"
 			}).Style(action).OnClick(a.copyCmd)
+			a.shortCommand()
 			ui.Text(func() string {
 				if a.copied.Get() {
 					return "已复制。请保持此页打开，连接后电脑会出现在列表中。"

@@ -2,7 +2,7 @@
 # one2all signaling Hub, Linux/systemd only. Does not edit any reverse proxy.
 set -eu
 umask 077
-version=v0.5.0
+version=v0.6.0
 base=https://github.com/xmszm/one2all/releases/download/$version
 usage() {
     echo 'Usage: sh install-hub.sh --admin SHA256:... --domain hub.example.com (--accept-tos | --proxy) [--check]'

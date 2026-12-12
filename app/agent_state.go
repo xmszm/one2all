@@ -357,21 +357,19 @@ func inspectComputer(parent context.Context, n node, op string) (string, error) 
 	if err != nil {
 		return "", errors.New("无法读取配对密钥")
 	}
-	cl, _, err := dial(ctx, n, "", signer)
+	cl, _, release, err := connections.acquire(ctx, n, "", signer)
 	if err != nil {
 		return "", errors.New("无法连接 " + n.Name + "，请检查在线状态和配对")
 	}
-	defer cl.Close()
-	stop := context.AfterFunc(ctx, func() { cl.Close() })
-	defer stop()
+	defer release()
 	if op == "connect" {
 		return "SSH 连接验证成功，可手动进入终端", nil
 	}
-	sess, err := cl.NewSession()
+	sess, closeSession, err := sessionWithContext(ctx, cl)
 	if err != nil {
 		return "", errors.New("无法打开只读查询")
 	}
-	defer sess.Close()
+	defer closeSession()
 	out, err := sess.StdoutPipe()
 	if err != nil {
 		return "", errors.New("无法读取监控数据")

@@ -29,8 +29,9 @@ type app struct {
 	ctx *ui.Context
 
 	// 每台电脑一个实时监控；live 时才真的去连（测试里不连）。
-	monitors map[string]*monitor
-	live     bool
+	monitors       map[string]*monitor
+	live           bool
+	monitorsPaused bool
 
 	router             *ui.Router
 	tab, appearance    *ui.Signal[int]
@@ -94,6 +95,21 @@ var (
 func (a *app) view() {
 	a.ctx = ui.Current()
 	a.setupPreferences()
+	if a.live {
+		ui.Watch(a.ctx.WindowActive().Get, func(active, _ bool) {
+			a.monitorsPaused = !active
+			if active {
+				for _, n := range a.nodes.Peek() {
+					a.monitorFor(n)
+				}
+				return
+			}
+			for _, m := range a.monitors {
+				m.stop()
+				m.fail("监控暂停")
+			}
+		})
+	}
 	a.setupUpdates()
 	for _, n := range a.nodes.Peek() {
 		a.monitorFor(n)
@@ -147,10 +163,11 @@ func (a *app) view() {
 			a.switchNetwork(mode)
 		}
 	})
-	mobile.Sheet(a.adding, mobile.SheetOptions{Detents: []float32{0.74}, Label: "添加电脑"}, a.addForm)
+	mobile.Sheet(a.adding, mobile.SheetOptions{Detents: []float32{0.84}, Label: "添加电脑"}, a.addForm)
 	// 面板关掉就不再等电脑连回来。
 	ui.Watch(func() bool { return a.adding.Get() }, func(on, _ bool) {
 		if !on {
+			a.network.mqtt.password.Set("")
 			a.network.cancelPending()
 			a.stopLink()
 			a.gen++
@@ -356,6 +373,7 @@ func main() {
 			}
 		})
 		preferences.Get("networkHub", &a.network.saved)
+		a.network.mqtt.load()
 		a.loadPreferences()
 		a.updates.load()
 		a.ai.load()

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"sync/atomic"
@@ -33,11 +34,12 @@ type monitor struct {
 	n    atomic.Pointer[node]
 
 	// 以下 signal 只在主线程写。
-	status *ui.Signal[*status.Status]
-	hist   *ui.Signal[[]sample]
-	online *ui.Signal[bool]
-	state  *ui.Signal[string]
-	route  *ui.Signal[string]
+	status  *ui.Signal[*status.Status]
+	hist    *ui.Signal[[]sample]
+	online  *ui.Signal[bool]
+	state   *ui.Signal[string]
+	route   *ui.Signal[string]
+	latency *ui.Signal[string]
 
 	prev   *status.Status // 上一次采样，算网速用；只在主线程用
 	cancel context.CancelFunc
@@ -50,7 +52,7 @@ func newMonitor(n node) *monitor {
 		hist:   ui.NewSignalFunc[[]sample](nil, func(a, b []sample) bool { return false }),
 		online: ui.NewSignal(false),
 		state:  ui.NewSignal("未连接"),
-		route:  ui.NewSignal(""),
+		route:  ui.NewSignal(""), latency: ui.NewSignal(""),
 	}
 	m.n.Store(&n)
 	return m
@@ -65,10 +67,13 @@ func (a *app) monitorFor(n node) *monitor {
 		m = newMonitor(n)
 		a.monitors[n.id()] = m
 	} else {
+		if old := m.node(); old.Hub != n.Hub || old.Host != n.Host || old.Port != n.Port || old.P2P != n.P2P {
+			m.stop()
+		}
 		m.n.Store(&n)
 		m.name = n.Name
 	}
-	if a.live && a.ctx != nil && m.cancel == nil {
+	if a.live && !a.monitorsPaused && a.ctx != nil && m.cancel == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		m.cancel = cancel
 		go m.loop(ctx, a.ctx)
@@ -119,6 +124,7 @@ func (m *monitor) fail(msg string) {
 	m.online.Set(false)
 	m.state.Set(msg)
 	m.route.Set("")
+	m.latency.Set("")
 }
 
 // loop 一直连着电脑，断了按 1、2、4…15 秒重连。
@@ -126,7 +132,7 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 	attempt := 0
 	for {
 		c.Post(func() {
-			if !m.online.Peek() {
+			if ctx.Err() == nil && !m.online.Peek() {
 				m.state.Set("连接中…")
 			}
 		})
@@ -146,7 +152,11 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 		if errors.As(err, &fe) {
 			msg = err.Error()
 		}
-		c.Post(func() { m.fail(msg) })
+		c.Post(func() {
+			if ctx.Err() == nil {
+				m.fail(msg)
+			}
+		})
 		select {
 		case <-ctx.Done():
 			return
@@ -161,27 +171,23 @@ func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error
 	if err != nil {
 		return false, err
 	}
-	cl, _, err := dial(ctx, m.node(), "", signer)
+	cl, _, release, err := connections.acquire(ctx, m.node(), "", signer)
 	if err != nil {
 		return false, err
 	}
-	defer cl.Close()
+	defer release()
 	route := connectionRoute(cl)
 	c.Post(func() {
 		if ctx.Err() == nil {
 			m.route.Set(route)
+			m.latency.Set("")
 		}
 	})
-	stopClose := context.AfterFunc(ctx, func() { cl.Close() })
-	defer stopClose()
-	stop := make(chan struct{})
-	defer close(stop)
-	go keepalive(cl, stop)
-	sess, err := cl.NewSession()
+	sess, closeSession, err := sessionWithContext(ctx, cl)
 	if err != nil {
 		return false, err
 	}
-	defer sess.Close()
+	defer closeSession()
 	out, err := sess.StdoutPipe()
 	if err != nil {
 		return false, err
@@ -191,13 +197,38 @@ func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error
 	}
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	probe, cancelProbe := context.WithCancel(ctx)
+	defer cancelProbe()
+	var nextProbe time.Time
 	for sc.Scan() {
 		st := new(status.Status)
 		if json.Unmarshal(sc.Bytes(), st) != nil {
 			continue
 		}
 		got = true
-		c.Post(func() { m.push(st) })
+		// Time a round-trip on the already authenticated SSH connection, not
+		// a separate ping through the signaling service. No phone/PC clock sync.
+		if time.Now().After(nextProbe) {
+			nextProbe = time.Now().Add(30 * time.Second)
+			go func() {
+				start := time.Now()
+				_, _, err := cl.SendRequest("one2all-rtt", true, nil)
+				if err != nil {
+					return
+				}
+				label := fmt.Sprintf("%d ms", max(int64(1), time.Since(start).Milliseconds()))
+				c.Post(func() {
+					if probe.Err() == nil {
+						m.latency.Set(label)
+					}
+				})
+			}()
+		}
+		c.Post(func() {
+			if ctx.Err() == nil {
+				m.push(st)
+			}
+		})
 	}
 	return got, sess.Wait()
 }
