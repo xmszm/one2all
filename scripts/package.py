@@ -45,6 +45,9 @@ def build_nodes():
     (root/'app/release_gen.go').write_text(generated,encoding='utf8',newline='\n')
 
 def android():
+    # MyGo generates the default launcher layers. Add our night-qualified
+    # resource to the Android host's standard main source set before Gradle.
+    shutil.copytree(root/'app/android-res',root/'app/.mygo/android/app/src/main/res',dirs_exist_ok=True)
     subprocess.run(['go','tool','mygo','build','-platform','android/arm64'],cwd=root/'app',check=True)
     shutil.copyfile(root/f'app/build/android/one2all-{version}.apk',out/f'one2all-{version}-android-arm64.apk')
     subprocess.run([sys.executable,root/'scripts/notices.py',out/'THIRD_PARTY_NOTICES.txt'],check=True)

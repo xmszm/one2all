@@ -9,3 +9,7 @@
 5. 从公开下载链接重新验证校验值。使用非特权测试账号测试安装、拒绝授权、配对和撤权，不得对现有用户会话做破坏性验证。
 
 当前 Android 预览版沿用开发包名和本地 debug 签名以便覆盖开发版。正式分发前应为商店版配置独立包名、长期保管的签名证书和迁移方案。不同密钥签出的 APK 不能直接覆盖；卸载会丢失手机身份。切勿把签名密钥或口令提交到仓库。
+
+## D2 图标
+
+原始黑白两版位于 `app/brand/`。只在修改图形时需要安装 Pillow、PyMuPDF 并运行 `python scripts/icons.py`，将生成的三个 PNG 一起提交。`python scripts/package.py android` 会将 `app/android-res/` 的夜间资源放进 MyGo Android 宿主项目；从全新克隆直接执行 `go tool mygo build` 不包含该额外夜间资源。桌面图标是否随系统变化由启动器决定，与应用内外观设置无关。

@@ -373,7 +373,10 @@ func (a *app) settings() {
 				mobile.ListRow(mobile.RowOptions{Title: "终端自动重连", Subtitle: "网络恢复后重试", Trailing: func() { mobile.Switch(a.autoRetry, "终端自动重连") }}).OnClick(func() { a.autoRetry.Set(!a.autoRetry.Peek()) })
 				mobile.ListRow(mobile.RowOptions{Title: "切换时振动", Trailing: func() { mobile.Switch(a.haptics, "切换时振动") }}).OnClick(func() { a.haptics.Set(!a.haptics.Peek()) })
 			})
-			ui.Text("One2All   "+releaseTag[1:]).Style(secondary, s.TextAlign(s.Center))
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(8)).Children(func() {
+				brandMark()
+				ui.Text("One2All   " + releaseTag[1:]).Style(secondary)
+			})
 		})
 	})
 }
