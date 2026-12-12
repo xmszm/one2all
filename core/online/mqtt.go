@@ -159,3 +159,15 @@ func (m *mailbox) next(ctx context.Context, v any) error {
 	}
 }
 func (m *mailbox) close() { m.conn.Close() }
+
+// CheckPhone verifies TLS, authentication and the phone's QoS 1 subscription.
+// It cannot certify a desktop's ACL or NAT reachability. Never publish a probe
+// to an existing invitation or create a retained session for a settings test.
+func (b Broker) CheckPhone(ctx context.Context) error {
+	m := newMailbox([]byte(Nonce()), "pair", true)
+	if err := b.connect(ctx, m); err != nil {
+		return err
+	}
+	m.close()
+	return ctx.Err()
+}

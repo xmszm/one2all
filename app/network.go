@@ -15,6 +15,9 @@ import (
 
 type networkUI struct {
 	mqtt                    brokerForm
+	preferred               *ui.Signal[signalDefault]
+	savedBroker             [2]string
+	check                   func(context.Context, signalDefault, string) (online.Broker, error)
 	mode                    *ui.Signal[int]
 	address, admin, message *ui.Signal[string]
 	pending                 *ui.Signal[online.Grant]
@@ -26,7 +29,7 @@ type networkUI struct {
 }
 
 func newNetworkUI() *networkUI {
-	return &networkUI{mqtt: newBrokerForm(), mode: ui.NewSignal(0), address: ui.NewSignal(""), admin: ui.NewSignal(""), message: ui.NewSignal(""), pending: ui.NewSignal(online.Grant{}), busy: ui.NewSignal(false)}
+	return &networkUI{mqtt: newBrokerForm(), preferred: ui.NewSignal(signalDefault{}), check: checkSignal, mode: ui.NewSignal(0), address: ui.NewSignal(""), admin: ui.NewSignal(""), message: ui.NewSignal(""), pending: ui.NewSignal(online.Grant{}), busy: ui.NewSignal(false)}
 }
 func (n *networkUI) cancelPending() {
 	n.generation++
@@ -53,9 +56,12 @@ func (a *app) switchNetwork(mode int) {
 		a.startLink()
 		return
 	}
-	n.address.Set(n.saved)
+	n.prefill(mode)
 	n.admin.Set("")
 	gen := n.generation
+	if !a.live {
+		return
+	}
 	go func() {
 		key, err := clientSigner()
 		a.ctx.Post(func() {
@@ -105,16 +111,21 @@ func (a *app) inviteOnline() {
 				n.mqtt.password.Set("")
 				n.mqtt.address.Set(broker.Address)
 				n.mqtt.user.Set(broker.User)
-				if e := preferences.Set("mqttProfile", [2]string{broker.Address, broker.User}); e != nil {
-					a.ctx.Toast("未能保存 MQTT 地址")
+				if !n.preferred.Peek().Custom {
+					n.savedBroker = [2]string{broker.Address, broker.User}
+					if e := preferences.Set("mqttProfile", n.savedBroker); e != nil {
+						a.ctx.Toast("未能保存 MQTT 地址")
+					}
 				}
 				n.message.Set("电脑端使用另一组 MQTT 凭据。请核对指纹后输入 yes，邀请 10 分钟内有效。")
 				a.linkCmd.Set(cmd)
 				return
 			}
-			n.saved = addr
-			if err := preferences.Set("networkHub", addr); err != nil {
-				a.ctx.Toast("未能保存 Hub 地址")
+			if !n.preferred.Peek().Custom {
+				n.saved = addr
+				if err := preferences.Set("networkHub", addr); err != nil {
+					a.ctx.Toast("未能保存 Hub 地址")
+				}
 			}
 			n.message.Set("请在电脑上执行命令，核对手机指纹后输入 yes。邀请 10 分钟内有效，请保持此页打开。")
 			a.linkCmd.Set(cmd)

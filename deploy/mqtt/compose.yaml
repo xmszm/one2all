@@ -1,0 +1,19 @@
+services:
+  signal:
+    image: eclipse-mosquitto:2.0.23
+    user: "1883:1883"
+    entrypoint: ["mosquitto"]
+    command: ["-c", "/mosquitto/config/mosquitto.conf"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${MQTT_PORT:-8883}:8883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./private:/mosquitto/private:ro
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"

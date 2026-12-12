@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/preferences"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
@@ -78,18 +77,11 @@ type brokerForm struct {
 func newBrokerForm() brokerForm {
 	return brokerForm{ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")}
 }
-func (f brokerForm) load() {
-	var saved [2]string
-	if preferences.Get("mqttProfile", &saved) {
-		f.address.Set(saved[0])
-		f.user.Set(saved[1])
-	}
-}
 func (f brokerForm) fields() {
 	ui.Text("MQTT 长期授权").Style(sectionTitle)
-	ui.Text("填写自己的 EMQX 或 HiveMQ 客户端账号。电脑使用另一个账号，双方通过加密信令协商直连，不中继。使用 Cloudflare STUN。").Style(secondary)
-	ui.TextInput(f.address).Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("部署域名，默认端口 8883").Label("MQTT 地址").Style(s.Width(s.Fill), s.Height(48))
-	ui.TextInput(f.user).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("手机 MQTT 用户名").Label("手机 MQTT 用户名").Style(s.Width(s.Fill), s.Height(48))
+	ui.Text("支持标准 MQTT 5 TLS 服务。手机和电脑使用不同账号，信令加密，业务不中继。使用 Cloudflare STUN。").Style(secondary)
+	ui.TextInput(f.address).OnChange(func() { f.password.Set("") }).Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("部署域名，默认端口 8883").Label("MQTT 地址").Style(s.Width(s.Fill), s.Height(48))
+	ui.TextInput(f.user).OnChange(func() { f.password.Set("") }).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("手机 MQTT 用户名").Label("手机 MQTT 用户名").Style(s.Width(s.Fill), s.Height(48))
 	ui.TextInput(f.password).Password(true).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("密码，已保存可留空").Label("手机 MQTT 密码").Style(s.Width(s.Fill), s.Height(48))
 	ui.Text("连接成功后密码存入系统密钥库，不会复制到邀请命令。电脑同意后节点可在后台运行。").Style(secondary)
 }

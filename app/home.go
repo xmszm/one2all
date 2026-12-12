@@ -19,6 +19,7 @@ var (
 	paper        = adaptive("#ffffff", "#1c2433")
 	okInk        = adaptive("#09734e", "#75e0b4")
 	okBg         = adaptive("#def6eb", "#153e34")
+	signalIcon   = icon(`M4 8a12 12 0 0 1 16 0M7 12a7.5 7.5 0 0 1 10 0M10 16a3 3 0 0 1 4 0M12 20h.01`)
 	settingsIcon = icon(`M3 6h4m4 0h10M3 12h10m4 0h4M3 18h5m4 0h9M7 4v4h4V4zM13 10v4h4v-4zM8 16v4h4v-4z`)
 	terminalIcon = icon(`M3 4h18v16H3zM7 9l3 3-3 3m6 0h4`)
 	statsIcon    = icon(`M3 18v-5m6 5V6m6 12V9m6 9V3`)
@@ -352,9 +353,13 @@ func (a *app) setupPreferences() {
 
 func (a *app) settings() {
 	ui.ScrollView().Children(func() {
-		ui.Column().Style(body, s.Gap(20)).Children(func() {
+		ui.Column().Style(body, s.Gap(14)).Children(func() {
 			ui.Text("设置").Style(heading)
 			ui.Column().Style(group).Children(func() {
+				mobile.ListRow(mobile.RowOptions{Title: "信令服务", Leading: func() { glyph(signalIcon, 23, brand) }, Trailing: func() {
+					ui.Text(func() string { return a.network.preferred.Get().label() }).Style(secondary)
+					glyph(next, 18, ink2)
+				}}).OnClick(func() { a.router.Push("/signaling") })
 				ui.ButtonBase().Label("配置模型").Style(rowPress, s.Padding(16), s.Gap(12), s.Width(s.Fill)).Disabled(a.ai.busy).OnClick(func() { a.router.Push("/model") }).Children(func() {
 					glyph(aiIcon, 23, brand)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {

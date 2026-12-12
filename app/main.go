@@ -120,6 +120,9 @@ func (a *app) view() {
 		case r.Match("/"):
 			r.Title("one2all")
 			a.home()
+		case r.Match("/signaling"):
+			r.Title("信令服务")
+			a.signalPage()
 		case r.Match("/updates"):
 			r.Title("版本更新")
 			a.updatePage()
@@ -182,9 +185,13 @@ func (a *app) openAdd() {
 	a.code.Set("")
 	a.formErr.Set("")
 	a.manual.Set(false)
-	a.network.mode.Set(0)
+	mode := a.network.preferred.Peek().mode()
+	unchanged := a.network.mode.Peek() == mode
 	a.adding.Set(true)
-	a.startLink()
+	a.network.mode.Set(mode)
+	if unchanged {
+		a.switchNetwork(mode)
+	}
 }
 
 // manualForm 是备用的添加方式：电脑上运行 one2all node -pair，填它打印的地址和配对码。
@@ -372,8 +379,7 @@ func main() {
 				log.Printf("保存电脑列表失败: %v", err)
 			}
 		})
-		preferences.Get("networkHub", &a.network.saved)
-		a.network.mqtt.load()
+		a.network.loadDefaults()
 		a.loadPreferences()
 		a.updates.load()
 		a.ai.load()

@@ -164,3 +164,20 @@ func TestMQTTRejectCredentialsAndUntrustedTLS(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckPhone(t *testing.T) {
+	b, _ := BrokerFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := b.CheckPhone(ctx); err != nil {
+		t.Fatal(err)
+	}
+	b.Password = "wrong"
+	if err := b.CheckPhone(ctx); err == nil {
+		t.Fatal("bad credential accepted")
+	}
+	cancel()
+	if b.CheckPhone(ctx) == nil {
+		t.Fatal("canceled check succeeded")
+	}
+}

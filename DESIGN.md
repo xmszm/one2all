@@ -34,3 +34,6 @@ The cross-network sheet states the P2P-only policy and STUN disclosure in native
 
 ## Version updates
 Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.Spinner` while checking. Keep the action at the bottom. Render the embedded changelog even offline. The app only reads release metadata. A user tap can open a GitHub release page in the browser; no in-app APK downloads or installer permissions.
+
+## Signaling preferences
+The Settings entry uses mobile.ListRow with the active preference. Keep the existing mobile sheet for pairing. Use a router page, Segmented for original/custom and MQTT/Hub, TextInput with masked credentials, native buttons and inline errors. A preference is a default for new invitations only. No custom control, new plugin or separate pairing state machine is needed.
