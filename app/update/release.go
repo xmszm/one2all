@@ -19,7 +19,7 @@ import (
 const (
 	Releases = "https://github.com/xmszm/one2all/releases"
 	api      = "https://api.github.com/repos/xmszm/one2all/releases?per_page=50"
-	manifest = "https://raw.githubusercontent.com/xmszm/one2all/master/updates/android.json"
+	manifest = "https://raw.githubusercontent.com/xmszm/one2all/master/updates/android-one2all.json"
 	maxAPK   = 150 << 20
 )
 
@@ -46,7 +46,8 @@ type Release struct {
 }
 
 func (r Release) filename() string {
-	return "one2all-" + strings.TrimPrefix(r.Tag, "v") + "-android-arm64.apk"
+	// Older apps match the original filename exactly, even via the GitHub API.
+	return "io.github.xmszm.one2all-" + strings.TrimPrefix(r.Tag, "v") + "-android-arm64.apk"
 }
 
 // Page is the human-readable release page. No untrusted URLs or APK links.

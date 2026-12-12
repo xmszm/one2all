@@ -36,6 +36,14 @@ func TestChooseRelease(t *testing.T) {
 	}
 }
 
+func TestRejectLegacyPackage(t *testing.T) {
+	data := `[{"tag_name":"v0.6.0","assets":[{"name":"one2all-0.6.0-android-arm64.apk","state":"uploaded","digest":"sha256:` + strings.Repeat("a", 64) + `","size":123}]}]`
+	r, err := selectRelease([]byte(data), "v0.5.2", true)
+	if err != nil || r.Tag != "" {
+		t.Fatalf("legacy APK offered to new app: %+v, %v", r, err)
+	}
+}
+
 type fakeTransport func(*http.Request) (*http.Response, error)
 
 func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
@@ -68,7 +76,7 @@ func TestAPIQuotaFallback(t *testing.T) {
 		case api:
 			return &http.Response{StatusCode: 403, Body: http.NoBody}, nil
 		case manifest:
-			raw := `[{"tag_name":"v1.0.0","prerelease":true,"assets":[{"name":"one2all-1.0.0-android-arm64.apk","state":"uploaded","digest":"sha256:` + strings.Repeat("a", 64) + `","size":123}]}]`
+			raw := `[{"tag_name":"v1.0.0","prerelease":true,"assets":[{"name":"io.github.xmszm.one2all-1.0.0-android-arm64.apk","state":"uploaded","digest":"sha256:` + strings.Repeat("a", 64) + `","size":123}]}]`
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(raw))}, nil
 		default:
 			t.Fatal("unexpected endpoint")

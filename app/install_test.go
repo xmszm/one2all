@@ -13,11 +13,17 @@ import (
 func TestInstallerCommand(t *testing.T) {
 	var meta struct {
 		Version string
-		Android struct{ Permissions []string }
+		Android struct {
+			Identifier  string
+			Permissions []string
+		}
 	}
 	b, err := os.ReadFile("mygo.json")
 	if err != nil || json.Unmarshal(b, &meta) != nil || "v"+meta.Version != releaseTag {
 		t.Fatal("release manifest out of date")
+	}
+	if meta.Android.Identifier != "io.github.xmszm.one2all" {
+		t.Fatal("unexpected Android application ID", meta.Android.Identifier)
 	}
 	for _, permission := range meta.Android.Permissions {
 		if strings.HasSuffix(permission, "INSTALL_PACKAGES") {

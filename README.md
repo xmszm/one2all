@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.5.1 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.5.1/one2all-0.5.1-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.5.1) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.5.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.5.2 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.5.2/io.github.xmszm.one2all-0.5.2-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.5.2) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.5.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,9 +16,11 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.5.1 预览版**，电脑端和 Hub 沿用 **v0.5.0**，APK 使用开发签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前安卓端为 **v0.5.2 预览版**，电脑端和 Hub 沿用 **v0.5.0**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
+
+**v0.5.2 是独立应用，不会覆盖 v0.5.1 或更早版本。** 新包名为 `io.github.xmszm.one2all`，与旧版同名同图标，可在系统应用信息中核对版本。请保留旧版；本机身份、配对、模型密钥和设置不会自动迁移。新应用需要重新配对电脑。自建 Hub 绑定旧手机指纹，切换管理员前请先确认旧身份仍可用。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
@@ -52,13 +54,13 @@
 | 生命周期 | 后台运行，Windows 登录后自启 | 前台共享，需保持电脑窗口打开，Ctrl+C 结束 |
 | 配对 | 手机签收后保存公钥 | 双方确认指纹，仅本次共享，不修改局域网授权 |
 
-优先已配对的局域网地址，跨网只使用 P2P，直连失败不走中继。局域网和在线共享的会话进程独立。v0.4.3 使用旧中继协议，不能与 v2 混用。请同时升级手机、电脑和 [Hub](hub/README.md)，重新生成跨网邀请。原有局域网配对不受影响。
+优先已配对的局域网地址，跨网只使用 P2P，直连失败不走中继。局域网和在线共享的会话进程独立。v0.4.3 使用旧中继协议，不能与 v2 混用。请同时升级手机、电脑和 [Hub](hub/README.md)，重新生成跨网邀请。更换 Android 包名后需重新配对。
 
 ## 下载与管理
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [one2all-0.5.1-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.5.1) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.5.2-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.5.2) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 
@@ -104,7 +106,7 @@ cd ..
 python scripts/package.py android
 ```
 
-打包脚本需要 Python 3.10+，会同时添加 Android 深色桌面图标。直接运行 MyGo CLI 可构建仅含默认桌面图标的开发版。本地 APK 位于 `app/build/android/`。若要发布自己的安装脚本、电脑端与手机端，请先看 [版本打包](docs/releasing.md)，不要把开发签名当成正式商店签名。
+打包脚本需要 Python 3.10+，会同时添加 Android 深色桌面图标。直接运行 MyGo CLI 可构建仅含默认桌面图标的开发版。本地开发签名 APK 位于 `app/build/android/`，与 GitHub 的发布签名不相同，不能相互覆盖。若要发布自己的安装脚本、电脑端与手机端，请先看 [版本打包](docs/releasing.md)，不要把开发签名当成正式商店签名。
 
 ## 开源许可
 

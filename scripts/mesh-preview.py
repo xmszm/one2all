@@ -20,7 +20,8 @@ def stage(folder):
         shutil.copytree(root / name, folder / name, ignore=ignore)
     config = app / 'mygo.json'
     settings = json.loads(config.read_text(encoding='utf8'))
-    settings.update(name='one2all P2P', identifier='io.github.xmszm.one2all.meshpreview')
+    settings['name'] = 'one2all P2P'
+    settings['android']['identifier'] = 'io.github.xmszm.one2all.meshpreview'
     config.write_text(json.dumps(settings), encoding='utf8')
     shutil.copytree(app / 'android-res', app / '.mygo/android/app/src/main/res')
     return app

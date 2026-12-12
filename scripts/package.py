@@ -1,13 +1,15 @@
 """Build release binaries, pin their hashes in the installers, then build Android."""
 from pathlib import Path
-import hashlib, json, os, re, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
-version = json.loads((root/'app/mygo.json').read_text())['version']
+config = json.loads((root/'app/mygo.json').read_text(encoding='utf8'))
+version = config['version']
 if not re.fullmatch(r'\d+\.\d+\.\d+', version):
     sys.exit('Invalid version')
 out = root/'dist'/('v'+version)
 out.mkdir(parents=True, exist_ok=True)
+apk_name = f"{config['android']['identifier']}-{version}-android-arm64.apk"
 
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -59,10 +61,10 @@ def write_metadata(node_version, directory):
 def index(preview):
     # Only run *after* the Release and all its assets are public. Do not
     # silently replace metadata for a previously published tag.
-    path = root/'updates/android.json'
+    path = root/'updates/android-one2all.json'
     rows = json.loads(path.read_text(encoding='utf8')) if path.exists() else []
     tag = 'v'+version
-    apk = out/f'one2all-{version}-android-arm64.apk'
+    apk = out/apk_name
     notes = (root/'CHANGELOG.md').read_text(encoding='utf8').split('## ',2)[1]
     if not notes.startswith(tag+' '):
         sys.exit('Missing release notes')
@@ -76,15 +78,33 @@ def index(preview):
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps([item]+rows,indent=2,ensure_ascii=False)+'\n',encoding='utf8',newline='\n')
 
-def android():
+def signed_android():
+    # Stage only source files. Never write a local key path to tracked mygo.json.
+    keystore = os.getenv('ONE2ALL_KEYSTORE')
+    if not keystore or not Path(keystore).is_file() or not os.getenv('MYGO_ANDROID_KEYSTORE_PASSWORD'):
+        sys.exit('android-release requires ONE2ALL_KEYSTORE and MYGO_ANDROID_KEYSTORE_PASSWORD')
+    if (out/apk_name).exists():
+        sys.exit('Refusing to overwrite an existing release APK')
+    with tempfile.TemporaryDirectory(prefix='o2a-release-') as tmp:
+        for name in ('app','core'):
+            shutil.copytree(root/name, Path(tmp)/name, ignore=shutil.ignore_patterns(
+                '.mygo', '.agents', 'build', '*.p12', '*.jks', '*.keystore', '.env*'))
+        app = Path(tmp)/'app'
+        settings = json.loads((app/'mygo.json').read_text(encoding='utf8'))
+        settings['android'].update(keystore=str(Path(keystore).resolve()), keyAlias='one2all')
+        (app/'mygo.json').write_text(json.dumps(settings), encoding='utf8')
+        android(app, out)
+
+def android(app, destination):
     # MyGo generates the default launcher layers. Add our night-qualified
     # resource to the Android host's standard main source set before Gradle.
-    shutil.copytree(root/'app/android-res',root/'app/.mygo/android/app/src/main/res',dirs_exist_ok=True)
-    subprocess.run(['go','tool','mygo','build','-platform','android/arm64'],cwd=root/'app',check=True)
-    shutil.copyfile(root/f'app/build/android/one2all-{version}.apk',out/f'one2all-{version}-android-arm64.apk')
-    subprocess.run([sys.executable,root/'scripts/notices.py',out/'THIRD_PARTY_NOTICES.txt'],check=True)
-    lines = [f'{digest(p)}  {p.name}\n' for p in sorted(out.iterdir()) if p.name!='SHA256SUMS.txt' and p.is_file()]
-    (out/'SHA256SUMS.txt').write_text(''.join(lines),encoding='ascii',newline='\n')
+    shutil.copytree(app/'android-res',app/'.mygo/android/app/src/main/res',dirs_exist_ok=True)
+    subprocess.run(['go','tool','mygo','build','-platform','android/arm64'],cwd=app,check=True)
+    destination.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(app/f'build/android/one2all-{version}.apk',destination/apk_name)
+    subprocess.run([sys.executable,root/'scripts/notices.py',destination/'THIRD_PARTY_NOTICES.txt',app],check=True)
+    lines = [f'{digest(p)}  {p.name}\n' for p in sorted(destination.iterdir()) if p.name!='SHA256SUMS.txt' and p.is_file()]
+    (destination/'SHA256SUMS.txt').write_text(''.join(lines),encoding='ascii',newline='\n')
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['nodes']:
@@ -92,8 +112,10 @@ if __name__ == '__main__':
     elif len(sys.argv)==3 and sys.argv[1]=='android-metadata' and re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',sys.argv[2]):
         write_metadata(sys.argv[2][1:], root/'dist'/sys.argv[2])
     elif sys.argv[1:] == ['android']:
-        android()
+        android(root/'app', root/'dist'/'local'/('v'+version))
+    elif sys.argv[1:] == ['android-release']:
+        signed_android()
     elif sys.argv[1:] in (['index','preview'],['index','stable']):
         index(sys.argv[2]=='preview')
     else:
-        sys.exit('Usage: python scripts/package.py nodes | android-metadata vX.Y.Z | android | index preview | index stable')
+        sys.exit('Usage: python scripts/package.py nodes | android-metadata vX.Y.Z | android | android-release | index preview | index stable')
