@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.7.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 已能运行 one2all 的电脑，直接点「复制短命令」。首次安装另选「复制安装并配对命令」，保留脚本和程序校验。\n- 内置信令可单独测试 WebSocket 握手。邀请创建时延长冷启动等待，遇到临时网关错误会有限重试。\n- 区分域名、证书、超时、配对中断和授权保存失败。邀请生成后不会自动替换命令。电脑端和 Hub 沿用 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24174168,
+        "digest": "sha256:caa0842c9f09b0499cfcf84b6860d8ec8c70b2e46d6f16c400ea24ef2ad2e291"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.7.0",
     "draft": false,
     "prerelease": true,
