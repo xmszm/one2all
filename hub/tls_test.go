@@ -36,3 +36,22 @@ func TestHealth(t *testing.T) {
 		t.Fatal(r.Code)
 	}
 }
+
+func TestRenderAddress(t *testing.T) {
+	for _, tc := range [][3]string{{"", "", "10000"}, {"false", "web", "10000"}, {"true", "worker", "10000"}, {"true", "web", "0"}, {"true", "web", "65536"}, {"true", "web", ""}, {"true", "web", ":443"}, {"true", "web", "10000 "}} {
+		if addr, err := renderAddress(tc[0], tc[1], tc[2]); err == nil || addr != "" {
+			t.Fatal("invalid Render listener", tc)
+		}
+	}
+	if addr, err := renderAddress("true", "web", "10000"); err != nil || addr != "0.0.0.0:10000" {
+		t.Fatal(addr, err)
+	}
+}
+
+func TestRenderHealth(t *testing.T) {
+	w := httptest.NewRecorder()
+	newRendezvous().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/one2all/healthz", nil))
+	if w.Code != 200 || w.Body.String() != "one2all-signal-v3\n" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

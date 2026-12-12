@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# One in-memory Signal v3 instance. Render terminates public HTTPS/WSS.
+services:
+  - type: web
+    name: one2all-signal
+    runtime: go
+    plan: free
+    region: singapore
+    autoDeployTrigger: "off"
+    buildCommand: cd hub && GOTOOLCHAIN=auto CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o ../one2all-hub .
+    startCommand: ./one2all-hub -render
+    healthCheckPath: /one2all/healthz

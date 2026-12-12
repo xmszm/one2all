@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,7 @@ func newHub(owner string) *hub {
 	return &hub{owner: owner, pending: map[string]*ticket{}, hosts: map[string]*desktop{}, slots: make(chan struct{}, 160)}
 }
 func main() {
+	render := flag.Bool("render", false, "仅 Render Web Service：由平台终止 TLS，运行 Signal v3")
 	listen := flag.String("listen", "127.0.0.1:8787", "监听地址（默认仅本机，反向代理须支持 WebSocket）")
 	owner := flag.String("admin", "", "仅旧版 v2 私有 Hub 使用管理员指纹；默认运行免账号 v3")
 	cert := flag.String("cert", "", "HTTPS 证书文件")
@@ -47,6 +49,16 @@ func main() {
 	cache := flag.String("cert-dir", "", "自动证书持久化目录")
 	accept := flag.Bool("accept-tos", false, "同意 Let's Encrypt 服务条款")
 	flag.Parse()
+	if *render {
+		if flag.NFlag() != 1 || flag.NArg() != 0 {
+			log.Fatal("-render 不可与其他启动参数混用")
+		}
+		addr, err := renderAddress(os.Getenv("RENDER"), os.Getenv("RENDER_SERVICE_TYPE"), os.Getenv("PORT"))
+		if err != nil {
+			log.Fatal(err)
+		}
+		*listen = addr
+	}
 	var handler http.Handler = newRendezvous()
 	if *owner != "" {
 		raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(*owner, "SHA256:"))
@@ -71,7 +83,7 @@ func main() {
 		log.Fatal(server.ListenAndServeTLS(*cert, *key))
 	}
 	host, _, err := net.SplitHostPort(*listen)
-	if err != nil || !net.ParseIP(host).IsLoopback() || *key != "" || *cert != "" {
+	if err != nil || (!*render && !net.ParseIP(host).IsLoopback()) || *key != "" || *cert != "" {
 		log.Fatal("非回环地址必须同时提供 -cert 和 -key")
 	}
 	log.Fatal(server.ListenAndServe())

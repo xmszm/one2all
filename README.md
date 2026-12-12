@@ -28,6 +28,8 @@
 
 **跨网使用 Signal v3**：免账号，不需要用户名、密码、Token 或填写 IP。`mqtt.xmszm.top` 仅是保留的域名，协议是 WSS 443。**内置服务尚待运营方完成 DNS 和部署，当前可先用局域网或[自建 Signal v3](hub/README.md)**。设置 → 信令服务可切换自定义 HTTPS 地址；普通用户无需改设置。没有数据中继。
 
+**免费试用信令**：[一键部署到 Render Free](https://render.com/deploy?repo=https://github.com/xmszm/one2all) · [配置与免费限制](hub/README.md#render-免费部署测试用)。维护者部署一次即可，普通用户无需 Render 账号。免费服务可能休眠，冷启动请先访问健康检查。
+
 ## 第一次连接
 
 1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。「电脑 → 添加电脑」默认跨网络，点击「生成在线邀请」。只需要同一 Wi-Fi 时可选「局域网」，不依赖信令。

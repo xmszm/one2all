@@ -2,6 +2,20 @@
 
 普通用户不需要部署服务、注册、申请 Token 或填写管理员指纹。由运营者为所有用户部署一次。默认地址 `https://mqtt.xmszm.top`，实际连接 `wss://mqtt.xmszm.top/one2all/v3`（TCP 443）。`mqtt` 只是保留的子域名，不是协议。无需 Broker、数据库或 8883 端口。**这个地址预置于应用，不代表服务已经上线。**
 
+## Render 免费部署（测试用）
+
+[一键部署 Signal v3 到 Render](https://render.com/deploy?repo=https://github.com/xmszm/one2all)
+
+1. 维护者登录 Render，选择 Hobby 工作区，核对仅创建一个 **Free Web Service**，不创建数据库、付费磁盘或其他服务。点击部署前检查费用预览。仓库根目录的 [render.yaml](../render.yaml) 默认新加坡区、单实例、关闭自动部署。若按钮无法识别仓库，使用 New → Blueprint 选择本仓库的 `master` 分支。此模板从源码编译，无需下载 Release 的 Hub 或重新安装手机端。
+2. 部署为 Live 后，打开控制台分配的 `https://实际服务名.onrender.com/one2all/healthz`，预期 `one2all-signal-v3`。先在手机「设置 → 信令服务 → 自定义」填 HTTPS 根地址，**不要带路径**，测试并保存。若只做临时验证，可不购买域名。想使用内置地址的用户建议在第 3 步完成后再配对，避免迁移。
+3. 仅域名所有者需要做：在服务 **Settings → Custom Domains** 添加 `mqtt.xmszm.top`，在 DNS 控制台将子域 `mqtt` 的 CNAME 指向实际的 `xxx.onrender.com`（不带 `https://` 或路径，不与同名 A/AAAA 记录冲突）。在 Render 中验证域名，等待 TLS 签发，再验证 `https://mqtt.xmszm.top/one2all/healthz`。手机选「内置信令」即可。不要把免费的临时实例域名写进 APK；若删除实例，先移除对应 CNAME，防止悬空解析。
+
+Render 边缘终止 TLS，平台内部按 `PORT` 转发到 `-render` 模式的 HTTP 监听。不要在普通服务器手动模拟该环境；普通服务器使用下方 TLS 或回环代理部署。不要配置多实例，寻址状态只存在单进程内。Render 可能重启服务，邀请需重新生成，电脑会重新登记。
+
+免费额度按工作区共享，每月 750 实例小时；连续 15 分钟无入站流量可休眠，首次唤醒约一分钟。冷启动可能超过客户端握手时限，请先打开健康检查，待返回后重试。出站带宽和构建分钟另计，绑定支付方式时超出额度可能收费；不接受费用时请核对工作区计费和限额。Hobby 包含的自定义域名数量有限。免费计划不适合作为有可用性承诺的生产服务。
+
+官方说明：[免费限制](https://render.com/docs/free) · [WebSocket](https://render.com/docs/websocket) · [自定义域名](https://render.com/docs/custom-domains) · [子域 DNS](https://render.com/docs/configure-other-dns)。
+
 ## Linux 一键安装
 
 适用于 Linux AMD64 / ARM64、systemd、curl、sha256sum。将域名的 A 记录指向自己的服务器；仅在 IPv6 正常时配置 AAAA。选择以下一种方式：

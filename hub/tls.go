@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/acme/autocert"
@@ -25,4 +26,14 @@ func automaticTLS(domain, cache, listen string, accept bool) (*tls.Config, error
 	cfg := manager.TLSConfig()
 	cfg.MinVersion = tls.VersionTLS12
 	return cfg, nil
+}
+
+// Render routes HTTPS and WSS from its TLS edge to a private HTTP listener.
+// This mode is opt-in; PORT alone must never relax the normal TLS requirement.
+func renderAddress(on, service, port string) (string, error) {
+	n, err := strconv.ParseUint(port, 10, 16)
+	if on != "true" || service != "web" || err != nil || n == 0 || strconv.FormatUint(n, 10) != port {
+		return "", errors.New("-render 仅用于设置了有效 PORT 的 Render Web Service")
+	}
+	return net.JoinHostPort("0.0.0.0", port), nil
 }
