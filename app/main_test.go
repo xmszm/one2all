@@ -142,3 +142,36 @@ func TestAddButtonWithinThumbReach(t *testing.T) {
 		}
 	}
 }
+
+func TestLowercaseUpgrade(t *testing.T) {
+	base := t.TempDir()
+	if got := androidPreferencesDir(base); got != "" {
+		t.Fatal("unexpected preferences override", got)
+	}
+	old := filepath.Join(base, "One2All")
+	if err := os.Mkdir(old, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "preferences.json"), []byte(`{"nodes":[],"networkHub":"https://hub.test"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir := androidPreferencesDir(base)
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev, err := os.Stat(old)
+	if err != nil || !os.SameFile(info, prev) {
+		t.Fatal("old settings not preserved")
+	}
+	current := filepath.Join(base, "one2all")
+	if err := os.MkdirAll(current, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(current, "preferences.json"), []byte(`{"nodes":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := androidPreferencesDir(base); got != current {
+		t.Fatal("existing lowercase settings must win", got)
+	}
+}

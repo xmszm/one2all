@@ -1,4 +1,4 @@
-"""Collect notices for the libraries included in One2All release builds."""
+"""Collect notices for the libraries included in one2all release builds."""
 import os, re, subprocess, sys
 from pathlib import Path
 

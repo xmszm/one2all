@@ -1,4 +1,4 @@
-// One2All Hub is a single-owner rendezvous and SSH relay. It has no accounts,
+// one2all Hub is a single-owner rendezvous and SSH relay. It has no accounts,
 // SSH keys, unpaired destination dialing, or database of terminal contents.
 package main
 

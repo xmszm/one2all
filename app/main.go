@@ -1,4 +1,4 @@
-// One2All 手机端：设备直达终端，监控独立打开。
+// one2all 手机端：设备直达终端，监控独立打开。
 package main
 
 import (
@@ -100,7 +100,7 @@ func (a *app) view() {
 		r.Page().Style(s.Background(s.Palette.Background))
 		switch {
 		case r.Match("/"):
-			r.Title("One2All")
+			r.Title("one2all")
 			a.home()
 		case r.Match("/model"):
 			r.Title("AI 模型")
@@ -324,8 +324,27 @@ func legacyNodes(dir string) []node {
 	return cfg.Nodes
 }
 
+// MyGo 默认以显示名作目录名。Android 文件系统区分大小写，升级用户
+// 应继续使用原配置，避免丢失设备、模型设置和 Hub 地址。新安装使用默认路径。
+func androidPreferencesDir(base string) string {
+	for _, name := range []string{"one2all", "One2All"} {
+		dir := filepath.Join(base, name)
+		if _, err := os.Stat(filepath.Join(dir, "preferences.json")); !os.IsNotExist(err) {
+			return dir
+		}
+	}
+	return ""
+}
+
 func main() {
 	mygo.App.WhenReady(func() {
+		if runtime.GOOS == "android" {
+			if base, err := mygo.App.Path(mygo.PathAppData); err == nil {
+				if dir := androidPreferencesDir(base); dir != "" {
+					mygo.App.SetPath(mygo.PathUserData, dir)
+				}
+			}
+		}
 		a := newApp(savedNodes(), func(ns []node) {
 			if err := preferences.Set("nodes", ns); err != nil {
 				log.Printf("保存电脑列表失败: %v", err)
@@ -336,7 +355,7 @@ func main() {
 		a.ai.load()
 		a.live = true
 		mygo.NewWindow(mygo.WindowOptions{
-			Title: "One2All", Width: 420, Height: 760, MinWidth: 320, MinHeight: 480,
+			Title: "one2all", Width: 420, Height: 760, MinWidth: 320, MinHeight: 480,
 			StateKey: "main",
 			Content:  ui.View(a.view),
 		})

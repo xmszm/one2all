@@ -1,4 +1,4 @@
-# One2All
+# one2all
 <!-- impeccable:product-schema 1 -->
 ## Platform
 android

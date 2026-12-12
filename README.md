@@ -3,12 +3,12 @@
     <source media="(prefers-color-scheme: dark)" srcset="app/brand/dark.svg">
     <img src="app/brand/light.svg" width="100" height="100" alt="">
   </picture>
-  <br>One2All
+  <br>one2all
 </h1>
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（ARM64）](https://github.com/xmszm/one2all/releases/download/v0.4.2/one2all-0.4.2-android-arm64.apk) · [全部平台与校验文件](https://github.com/xmszm/one2all/releases/tag/v0.4.2) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（ARM64）](https://github.com/xmszm/one2all/releases/download/v0.4.3/one2all-0.4.3-android-arm64.apk) · [全部平台与校验文件](https://github.com/xmszm/one2all/releases/tag/v0.4.3) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,7 +16,7 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前为 **v0.4.2 预览版**，APK 使用开发签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前为 **v0.4.3 预览版**，APK 使用开发签名，非商店发行版。
 
 ## 第一次连接
 
@@ -27,7 +27,7 @@
 
 > **只执行自己手机刚生成的命令。** 该命令包含 10 分钟有效的邀请，可能留在剪贴板和终端历史中，请勿转发。配对成功后，手机获得当前电脑用户的 Shell、命令执行和文件访问权限。邀请过期不会撤销已有授权。请使用普通用户，不要以管理员或 root 身份运行。
 
-**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.4.2)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机选 **已安装**，复制短命令。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.4.3)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机选 **已安装**，复制短命令。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
 
 ## 能做什么
 
@@ -50,7 +50,7 @@
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | `one2all-0.4.2-android-arm64.apk` |
+| 手机端 | Android ARM64 | `one2all-0.4.3-android-arm64.apk` |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 
@@ -58,8 +58,8 @@
 
 安装脚本使用当前用户目录，不修改系统 PATH。当前版本可执行文件位置：
 
-- Windows：`$env:LOCALAPPDATA\Programs\One2All\v0.4.2\one2all.exe`
-- macOS / Linux：`~/.local/share/one2all/v0.4.2/one2all`
+- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.4.3\one2all.exe`
+- macOS / Linux：`~/.local/share/one2all/v0.4.3/one2all`
 
 以下示例假设已把可执行文件所在目录加入 PATH，否则请使用完整路径。**管理现有节点时使用启动它的那份程序。**
 
@@ -100,4 +100,4 @@ python scripts/package.py android
 
 ## 开源许可
 
-One2All 项目代码采用 [MIT License](LICENSE)。第三方依赖保留各自许可证，发行包附 `THIRD_PARTY_NOTICES.txt`。[MyGo 项目技能](.agents/skills/SOURCE.mygo-skills.txt) 按 [原 MIT 许可](.agents/skills/LICENSE.mygo-skills) 分发。
+one2all 项目代码采用 [MIT License](LICENSE)。第三方依赖保留各自许可证，发行包附 `THIRD_PARTY_NOTICES.txt`。[MyGo 项目技能](.agents/skills/SOURCE.mygo-skills.txt) 按 [原 MIT 许可](.agents/skills/LICENSE.mygo-skills) 分发。

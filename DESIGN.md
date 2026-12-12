@@ -1,4 +1,4 @@
-# One2All Android · 0.4
+# one2all Android · 0.4
 
 ## Navigation
 Use one retained MyGo window. Computer, Agent, sessions and settings share a Material bottom bar. Keep tab trees mounted, hide inactive nodes from focus, pointer and accessibility. Use `ui.Router` for full-screen terminal and monitoring routes, including Back. The title opens a transient device/session sheet, not a row of permanent tabs. Bind each terminal to its pinned host fingerprint and session name, never to a tab index. A disconnect closes the local attachment only.

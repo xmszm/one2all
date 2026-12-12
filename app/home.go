@@ -375,7 +375,7 @@ func (a *app) settings() {
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(8)).Children(func() {
 				brandMark()
-				ui.Text("One2All   " + releaseTag[1:]).Style(secondary)
+				ui.Text("one2all   " + releaseTag[1:]).Style(secondary)
 			})
 		})
 	})

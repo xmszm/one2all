@@ -1,4 +1,4 @@
-# One2All Hub · 0.4.2 预览
+# one2all Hub · 0.4.3 预览
 
 一台管理员手机、多个电脑节点。手机和电脑主动连同一个 HTTPS/WSS 地址，不占用系统 VPN。Hub 在内存中维护邀请和当前在线连接；重启会清除邀请和现有连接。已经批准且仍在运行的 `join` 进程会尝试重连。没有账号、云端设备备份或手机密钥恢复服务。
 
@@ -6,7 +6,7 @@
 
 - 手机：打开 **电脑 → 添加电脑 → 跨网络 → 复制手机指纹**。这是管理员公钥的 `SHA256:` 指纹，**不是**电脑指纹、邀请命令或私钥。无需先启动 Hub。
 - 服务端：一台自己管理的服务器和一个指向它的域名，公网只需为 HTTPS/WSS 提供 443（证书签发另按所用方式配置）。**不要转发电脑 SSH 端口 2222 或直接公开 8787**。三端时钟需准确。
-- 从 [GitHub Releases](https://github.com/xmszm/one2all/releases/tag/v0.4.2) 下载对应系统和架构的 Hub 程序与 `SHA256SUMS.txt`；Linux 使用 `sha256sum -c SHA256SUMS.txt --ignore-missing` 核对。本地打包产物位于 `dist/v0.4.2/`。
+- 从 [GitHub Releases](https://github.com/xmszm/one2all/releases/tag/v0.4.3) 下载对应系统和架构的 Hub 程序与 `SHA256SUMS.txt`；Linux 使用 `sha256sum -c SHA256SUMS.txt --ignore-missing` 核对。本地打包产物位于 `dist/v0.4.3/`。
 
 ## 手动启动（Linux x64，已有 Caddy）
 

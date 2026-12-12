@@ -1,13 +1,13 @@
-# One2All user-local installer. Run in Windows PowerShell 5.1 or PowerShell 7.
+# one2all user-local installer. Run in Windows PowerShell 5.1 or PowerShell 7.
 param([Parameter(Mandatory=$true)][ValidateSet('link','join','help')][string]$Action, [string]$Invitation)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$version = 'v0.4.2'
+$version = 'v0.4.3'
 $base = "https://github.com/xmszm/one2all/releases/download/$version"
 $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($cpu -notin 'AMD64','ARM64') { throw "Unsupported CPU: $cpu" }
 $asset = 'one2all-windows-' + $cpu.ToLowerInvariant() + '.exe'
-$dir = Join-Path $env:LOCALAPPDATA "Programs\One2All\$version"
+$dir = Join-Path $env:LOCALAPPDATA "Programs\one2all\$version"
 $exe = Join-Path $dir 'one2all.exe'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -22,6 +22,6 @@ if (-not (Test-Path -LiteralPath $exe)) {
     } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
 }
 if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) { throw "Checksum mismatch. Inspect $exe before reinstalling." }
-Write-Host "One2All $version : $exe"
+Write-Host "one2all $version : $exe"
 & $exe $Action $Invitation
-if ($LASTEXITCODE -ne 0) { throw "One2All exited with code $LASTEXITCODE" }
+if ($LASTEXITCODE -ne 0) { throw "one2all exited with code $LASTEXITCODE" }

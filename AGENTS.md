@@ -1,4 +1,4 @@
-# One2All 开发约定
+# one2all 开发约定
 
 ## 使用 MyGo 前必读
 
@@ -34,5 +34,7 @@
 - Android 构建需要 Android SDK、NDK 和 JDK 17 及以上版本。先运行 `go tool mygo doctor` 检查。
 
 ## 发布
+
+- 品牌和应用显示名始终使用全小写 `one2all`。旧版数据目录名和已有环境变量保持兼容。
 
 - 默认分支为 `master`。使用 GitHub Releases 分发版本包，勿提交构建目录、密钥或真实配对命令。
