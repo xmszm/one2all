@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.6.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设置新增「信令服务」，可以为新邀请选择 MQTT 常驻或自建 Hub 临时共享，测试通过后保存。\n- 可恢复原有设置。切换默认信令不改已有电脑的地址、授权或会话；不会自动迁移或关闭旧服务。\n- 电脑节点与 Hub 继续使用 v0.6.0。新增自建 Mosquitto 的配置模板和部署说明。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24485240,
+        "digest": "sha256:cb6f589e1fc4c9e103e1c858ce000614793b687e0930603cafb0743e93d0f331"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.6.0",
     "draft": false,
     "prerelease": true,
