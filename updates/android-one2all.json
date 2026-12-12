@@ -1,0 +1,16 @@
+[
+  {
+    "tag_name": "v0.5.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- Android 包名改为 io.github.xmszm.one2all，使用独立发布签名。此版与 v0.5.1 及更早版本并存，不能覆盖安装。\n- 手机身份、电脑配对和设置不自动迁移。请保留旧版；自建 Hub 仍认原管理员指纹。\n- 新旧包分别检查更新。电脑端和 Hub 沿用 v0.5.0。未进行小米开发者认证，尚未确认高风险提示原因。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.5.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24038428,
+        "digest": "sha256:4d759ebcbed8f0ad5ad6ec0fd1179cf6095e64d55eaa66c2f830ae0466415e55"
+      }
+    ]
+  }
+]
