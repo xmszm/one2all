@@ -1,0 +1,16 @@
+[
+  {
+    "tag_name": "v0.5.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 跨网连接改为 P2P 直连。Hub 只交换连接信息，不转发终端、文件或监控数据。打洞失败时重试已配对的局域网地址，仍不可达就提示失败。\n- 在线协议升级到 v2。手机、电脑和 Hub 需要一起升级，并重新生成跨网邀请。原局域网配对继续有效。\n- 设置新增「版本更新」，可查看本版变化、检查 GitHub 新版本、下载并校验 APK，由 Android 确认安装。可选择接收预览版和启动时检查。\n- Linux 信令服务新增安装脚本，可选择独立域名自动申请证书，或复用现有反向代理。",
+    "assets": [
+      {
+        "name": "one2all-0.5.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24158232,
+        "digest": "sha256:76620d084607d5e9c86f5c32a1ab77cec01deebf4c15a1a2d43c8ae8515fbc3a"
+      }
+    ]
+  }
+]
