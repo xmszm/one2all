@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.6.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设置 → 信令服务 → one2all：预填 mqtt.xmszm.top:8883 和手机账号 phone，服务部署后只需输入密码。\n- 自定义新增 flespi 预设，填写手机 ACL Token ID 和 Key；保留通用 MQTT、临时 Hub 和原有设置。\n- 保存后添加电脑直接生成邀请，无需重复填写。已有设备不自动迁移。电脑端沿用 v0.6.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24496412,
+        "digest": "sha256:7ae7807b6ce42d01ec398fb7e65685a929e0745b3a294709ccd2d8515d032213"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.6.1",
     "draft": false,
     "prerelease": true,
