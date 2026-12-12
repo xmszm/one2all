@@ -52,8 +52,8 @@ type app struct {
 	platform   *ui.Signal[int]
 	linkCmd    *ui.Signal[string]
 	linkErr    *ui.Signal[string]
-	copied     *ui.Signal[bool]
-	gen        int // 每生成一条新命令加一，旧命令的结果作废
+	copied     *ui.Signal[int] // -1: nothing, 0/1: installer, 2: short command
+	gen        int             // 每生成一条新命令加一，旧命令的结果作废
 	cancelLink context.CancelFunc
 
 	// 备用：手动填地址和配对码。
@@ -74,7 +74,7 @@ func newApp(nodes []node, save func([]node)) *app {
 		adding: ui.NewSignal(false),
 		name:   ui.NewSignal(""), host: ui.NewSignal(""), port: ui.NewSignal(""), code: ui.NewSignal(""),
 		formErr:  ui.NewSignal(""),
-		platform: ui.NewSignal(0), linkCmd: ui.NewSignal(""), linkErr: ui.NewSignal(""), copied: ui.NewSignal(false),
+		platform: ui.NewSignal(0), linkCmd: ui.NewSignal(""), linkErr: ui.NewSignal(""), copied: ui.NewSignal(-1),
 		manual:   ui.NewSignal(false),
 		monitors: map[string]*monitor{},
 	}
@@ -160,7 +160,7 @@ func (a *app) view() {
 			r.close()
 		}
 	})
-	ui.Watch(a.platform.Get, func(_, _ int) { a.copied.Set(false) })
+	ui.Watch(a.platform.Get, func(_, _ int) { a.copied.Set(-1) })
 	ui.Watch(a.network.mode.Get, func(mode, _ int) {
 		if a.adding.Peek() {
 			a.switchNetwork(mode)

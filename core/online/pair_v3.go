@@ -125,6 +125,9 @@ func (c Client) InviteV3(parent context.Context, ready func(string), approve fun
 	ready(t.Command())
 	var req pairingPacket
 	if err = m.next(ctx, &req); err != nil {
+		if time.Now().Unix() >= id.Expires {
+			return zero, ErrExpired
+		}
 		return zero, err
 	}
 	if req.Step != "request" || req.Grant.HostID() == "" || req.Grant.Host == id.Grant.Admin || !safeName(req.Grant.Name) || !nonceOK(req.Nonce) {
@@ -148,7 +151,11 @@ func (c Client) InviteV3(parent context.Context, ready func(string), approve fun
 	if confirm.Step != "confirm" || !verify(b.Grant.Host, confirm.Proof, b.Grant.message()) {
 		return zero, ErrDenied
 	}
-	if !approve(ctx, b.Grant) || ctx.Err() != nil || time.Now().Unix() >= id.Expires {
+	allow := approve(ctx, b.Grant)
+	if time.Now().Unix() >= id.Expires {
+		return zero, ErrExpired
+	}
+	if !allow || ctx.Err() != nil {
 		_ = m.send(ctx, pairingPacket{Step: "denied"})
 		return zero, ErrDenied
 	}

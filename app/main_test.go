@@ -30,15 +30,14 @@ func TestAddSheetCopiesCommand(t *testing.T) {
 	a := newApp(nil, nil)
 	tt := ui.NewTester(a.view, 390, 760)
 	tt.Frame()
-	a.platform.Set(2)
 	cmd := "one2all link " + link.Prefix + strings.Repeat("x", 102)
 	a.linkCmd.Set(cmd)
 	a.adding.Set(true)
 	tt.Frame()
-	if !tt.HasText("复制命令") {
+	if !tt.HasText("复制短命令") {
 		t.Fatalf("面板里没有复制按钮：%v", tt.Texts())
 	}
-	if err := tt.Click("复制命令"); err != nil {
+	if err := tt.Click("复制短命令"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

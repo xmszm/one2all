@@ -20,6 +20,25 @@ import (
 
 const DefaultHub = "https://mqtt.xmszm.top"
 const V3Path = "/one2all/v3"
+
+// Keep the HTTP status, never a response body or invitation, for actionable diagnostics.
+type HandshakeError struct {
+	Status int
+	Err    error
+}
+
+func (e *HandshakeError) Error() string {
+	return fmt.Sprintf("WebSocket 握手失败（HTTP %d）", e.Status)
+}
+func (e *HandshakeError) Unwrap() error { return e.Err }
+
+var (
+	ErrBusy       = errors.New("信令繁忙，请稍后重试")
+	ErrPairClosed = errors.New("配对连接已关闭")
+	ErrPeerSave   = errors.New("电脑未能保存授权，请查看电脑终端")
+	ErrExpired    = errors.New("邀请已过期，请重新生成")
+)
+
 const PairLimit = 4096
 const V3Limit = 96 << 10
 
@@ -157,10 +176,16 @@ func (m *mailbox) next(ctx context.Context, v *pairingPacket) error {
 			return ctx.Err()
 		}
 		if !ok {
-			return errors.New("配对连接已关闭")
+			return ErrPairClosed
 		}
 		if m.unseal(e, v) != nil || e.Step != v.Step {
 			return ErrInvalid
+		}
+		switch v.Step {
+		case "failed":
+			return ErrPeerSave
+		case "denied":
+			return ErrDenied
 		}
 		return nil
 	}
@@ -170,15 +195,24 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 	if err != nil || addr != c.Hub {
 		return "", ErrInvalid
 	}
-	setup, stop := context.WithTimeout(ctx, 10*time.Second)
+	// A sleeping free host can take about a minute to start. Only wait on
+	// explicit invitation creation and service checks, never on a live P2P dial.
+	timeout := 10 * time.Second
+	if role == "invite" || role == "check" {
+		timeout = 75 * time.Second
+	}
+	setup, stop := context.WithTimeout(ctx, timeout)
 	defer stop()
 	hc := http.Client{}
 	if c.HTTP != nil {
 		hc = *c.HTTP
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	ws, _, err := websocket.Dial(setup, "wss"+strings.TrimPrefix(addr, "https")+V3Path, &websocket.DialOptions{HTTPClient: &hc})
+	ws, resp, err := websocket.Dial(setup, "wss"+strings.TrimPrefix(addr, "https")+V3Path, &websocket.DialOptions{HTTPClient: &hc})
 	if err != nil {
+		if resp != nil {
+			return "", &HandshakeError{Status: resp.StatusCode, Err: err}
+		}
 		return "", fmt.Errorf("无法连接信令服务 %s：%w", addr, err)
 	}
 	m.ws = ws
@@ -190,7 +224,10 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 	}()
 	ws.SetReadLimit(2048)
 	var nonce string
-	if err = wsjson.Read(setup, ws, &nonce); err != nil || !nonceOK(nonce) {
+	if err = wsjson.Read(setup, ws, &nonce); err != nil {
+		return "", err
+	}
+	if !nonceOK(nonce) {
 		return "", ErrInvalid
 	}
 	m.route.Role = role
@@ -208,7 +245,7 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 	case "invalid":
 		return "", ErrInvalid
 	case "busy":
-		return "", errors.New("信令繁忙，请稍后重试")
+		return "", ErrBusy
 	case "ok":
 	default:
 		return "", ErrDenied

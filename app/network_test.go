@@ -61,11 +61,10 @@ func TestOnlineSheet(t *testing.T) {
 	}
 	a.linkErr.Set("")
 	n.busy.Set(true)
-	a.platform.Set(2)
 	a.linkCmd.Set("one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA")
 	tt.Advance(time.Second)
-	press(t, tt, "复制邀请命令")
-	if tt.Clipboard() != "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA" {
+	press(t, tt, "复制短命令")
+	if len(tt.Clipboard()) != 40 || tt.Clipboard() != "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA" || !tt.HasText("再次复制短命令") || tt.HasText("再次复制安装命令") {
 		t.Fatal("wrong clipboard")
 	}
 	a.linkCmd.Set("")
@@ -186,7 +185,7 @@ func TestPeerCommandInstallsMatchingNode(t *testing.T) {
 	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
 	a.linkCmd.Set(cmd)
 	tt.Advance(time.Second)
-	press(t, tt, "复制邀请命令")
+	press(t, tt, "复制安装并配对命令")
 	if tt.Clipboard() != installCommand(cmd, 0) || !tt.HasText("Mac / Linux") || installCommand(cmd, 0) == "" || installCommand(cmd+";", 2) != "" {
 		t.Fatal("wrong experimental installer")
 	}

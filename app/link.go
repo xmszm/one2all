@@ -28,7 +28,7 @@ func (a *app) startLink() {
 	a.cancelLink = cancel
 	a.linkCmd.Set("")
 	a.linkErr.Set("")
-	a.copied.Set(false)
+	a.copied.Set(-1)
 	c := a.ctx
 	post := func(fn func()) {
 		c.Post(func() {
@@ -107,22 +107,39 @@ func (a *app) copyFor(platform int) {
 		return
 	}
 	a.ctx.Clipboard().SetText(cmd)
-	a.copied.Set(true)
+	a.copied.Set(platform)
 	if platform == 2 {
 		a.ctx.Toast("已复制，需电脑能直接运行本版 one2all")
 	}
 }
-func (a *app) shortCommand() {
-	ui.Button("仅复制 one2all 短命令").Style(s.Height(48), s.Width(s.Fill)).OnClick(func() { a.copyFor(2) })
+
+// The copy action says what goes to the clipboard. Do not render the
+// bearer token, or send it to a URL shortening service.
+func (a *app) commandActions() {
+	ui.PrimaryButton(func() string {
+		if a.copied.Get() == 2 {
+			return "再次复制短命令"
+		}
+		return "复制短命令"
+	}).Style(action).OnClick(func() { a.copyFor(2) })
+	ui.Text("适用于终端里能直接运行 one2all 的电脑。").Style(secondary)
+	ui.Text("首次安装或找不到命令？").Style(sectionTitle)
+	a.platformPicker()
+	ui.Button(func() string {
+		if a.copied.Get() == a.platform.Get() {
+			return "再次复制安装命令"
+		}
+		return "复制安装并配对命令"
+	}).Style(s.Height(48), s.Width(s.Fill)).OnClick(a.copyCmd)
 }
 func (a *app) platformPicker() {
 	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux")
 	ui.Text(func() string {
 		switch a.platform.Get() {
 		case 0:
-			return "粘贴到 CMD 或 PowerShell。自动从 GitHub 下载并校验，无需管理员权限。"
+			return "在 CMD 或 PowerShell 粘贴。长命令含 GitHub 下载和校验。"
 		case 1:
-			return "在终端中粘贴。将用 curl 从 GitHub 下载并校验电脑端，无需 sudo。"
+			return "在终端粘贴。长命令用 curl 从 GitHub 下载并校验。"
 		}
 		return "适用于终端中已经能运行 one2all 的电脑。"
 	}).Style(secondary)
@@ -146,7 +163,6 @@ func (a *app) lanForm() {
 		a.manualForm()
 		ui.Button("改用连接命令").Style(s.Height(44)).OnClick(func() { a.manual.Set(false); a.startLink() })
 	}, func() {
-		a.platformPicker()
 		ui.Show(func() bool { return a.linkCmd.Get() == "" && a.linkErr.Get() == "" }, func() { ui.Text("正在生成命令…").Style(secondary) })
 		ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
 			ui.Text("同一局域网内，核对手机指纹后输入 yes。授权包含终端和文件，节点将在后台运行，登录后自启（Linux 需桌面支持）。").Style(s.FontSize(14))
@@ -157,15 +173,9 @@ func (a *app) lanForm() {
 				}
 				return ssh.FingerprintSHA256(offer.Key)
 			}).Style(s.Font("monospace"), s.FontSize(14), s.BreakAll(true))
-			ui.PrimaryButton(func() string {
-				if a.copied.Get() {
-					return "再次复制"
-				}
-				return "复制命令"
-			}).Style(action).OnClick(a.copyCmd)
-			a.shortCommand()
+			a.commandActions()
 			ui.Text(func() string {
-				if a.copied.Get() {
+				if a.copied.Get() >= 0 {
 					return "已复制。请保持此页打开，连接后电脑会出现在列表中。"
 				}
 				return "邀请 10 分钟内有效，请保持此页打开，勿转发命令。"

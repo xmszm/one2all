@@ -109,6 +109,7 @@ func (a *app) signalPage() {
 	}
 	custom, addr := ui.NewSignal(choice), ui.NewSignal(initial.Address)
 	busy, issue := ui.NewSignal(false), ui.NewSignal("")
+	result := ui.NewSignal("")
 	var cancel context.CancelFunc
 	stop := func() {
 		if cancel != nil {
@@ -122,7 +123,7 @@ func (a *app) signalPage() {
 			stop()
 		}
 	})
-	ui.Watch(custom.Get, func(_, _ int) { issue.Set("") })
+	ui.Watch(custom.Get, func(_, _ int) { issue.Set(""); result.Set("") })
 	save := func(d signalDefault) {
 		if e := a.saveDefault(d); e != nil {
 			issue.Set(e.Error())
@@ -131,16 +132,21 @@ func (a *app) signalPage() {
 		a.router.Back()
 		a.ctx.Toast("已保存，仅用于新邀请")
 	}
-	apply := func() {
+	apply := func(testOnly bool) {
 		if busy.Peek() {
 			return
 		}
 		issue.Set("")
-		if custom.Peek() == 0 {
+		if !testOnly && custom.Peek() == 0 {
 			save(signalDefault{Address: initial.Address})
 			return
 		}
-		target, e := online.URL(addr.Peek())
+		result.Set("")
+		target := online.DefaultHub
+		var e error
+		if custom.Peek() == 1 {
+			target, e = online.URL(addr.Peek())
+		}
 		if e != nil {
 			issue.Set(e.Error())
 			return
@@ -149,9 +155,11 @@ func (a *app) signalPage() {
 		cancel = end
 		busy.Set(true)
 		go func() {
-			test, finish := context.WithTimeout(ctx, 12*time.Second)
+			test, finish := context.WithTimeout(ctx, 80*time.Second)
 			defer finish()
-			err := n.check(test, target)
+			start := time.Now()
+			err := withWakeRetry(test, func() error { return n.check(test, target) }, func() bool { return true }, func() {})
+			elapsed := time.Since(start).Round(time.Millisecond)
 			a.ctx.Post(func() {
 				if ctx.Err() != nil || a.router.Path() != "/signaling" {
 					return
@@ -159,7 +167,11 @@ func (a *app) signalPage() {
 				stop()
 				busy.Set(false)
 				if err != nil {
-					issue.Set("无法连接 Signal v3，请检查地址和证书")
+					issue.Set(signalError(err, stageConnect))
+					return
+				}
+				if testOnly {
+					result.Set("Signal v3 握手成功 · " + elapsed.String())
 					return
 				}
 				save(signalDefault{Custom: true, Address: target})
@@ -176,6 +188,8 @@ func (a *app) signalPage() {
 					ui.Column().Style(section).Children(func() {
 						ui.Text(online.DefaultHub).Style(sectionTitle)
 						ui.Text("无需账号。信令只帮助两台设备找到彼此，终端和文件通过 P2P 直连。").Style(secondary)
+						ui.Button("测试内置信令").Style(s.Width(s.Fill), s.Height(48)).OnClick(func() { apply(true) })
+						ui.Show(func() bool { return result.Get() != "" }, func() { ui.Text(result).Style(s.TextColor(okInk)) })
 					})
 				}, func() {
 					ui.Text("Signal v3 地址").Style(sectionTitle)
@@ -188,13 +202,16 @@ func (a *app) signalPage() {
 	})
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Background(paper), s.Padding(12, 18), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return issue.Get() != "" }, func() { ui.Text(issue).Style(errStyle, s.BreakAll(true)) })
-		ui.Show(busy, func() { ui.Button("取消测试").Style(action).OnClick(func() { stop(); busy.Set(false) }) }, func() {
+		ui.Show(busy, func() {
+			ui.Text("正在测试 WebSocket，首次唤醒可能需要约一分钟。").Style(secondary)
+			ui.Button("取消测试").Style(action).OnClick(func() { stop(); busy.Set(false) })
+		}, func() {
 			ui.PrimaryButton(func() string {
 				if custom.Get() == 1 {
 					return "测试并保存"
 				}
 				return "保存设置"
-			}).Style(action).OnClick(apply)
+			}).Style(action).OnClick(func() { apply(false) })
 		})
 	})
 }

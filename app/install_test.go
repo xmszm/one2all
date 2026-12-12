@@ -63,7 +63,7 @@ func TestFirstInstallPicker(t *testing.T) {
 		if i > 0 {
 			press(t, tt, label)
 		}
-		press(t, tt, "复制命令")
+		press(t, tt, "复制安装并配对命令")
 		if tt.Clipboard() != installCommand(cmd, i) {
 			t.Fatal(label, tt.Texts())
 		}

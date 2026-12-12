@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.7.0 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.7.0/io.github.xmszm.one2all-0.7.0-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.7.1 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.7.1/io.github.xmszm.one2all-0.7.1-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.7.1) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,29 +16,31 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。当前手机端、电脑端及 Hub 均为 **v0.7.0 预览版**，APK 使用 one2all 独立发布签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。手机端为 **v0.7.1 预览版**，电脑端和 Hub 沿用 **v0.7.0**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
 
-**v0.7.0 沿用 v0.5.2 起的包名和签名，可从 v0.6.x 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.7.0 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
+**v0.7.1 沿用 v0.5.2 起的包名和签名，可从 v0.6.x 和 v0.7.0 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.7.0 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
 打开 **设置 → 版本更新** 可离线阅读说明或手动检查 GitHub Releases。启动时检查默认关闭，开启后每天最多自动检查一次。v0.5.1 已移除 v0.5.0 的应用内 APK 下载、安装功能及相应权限，改为点击后打开 GitHub 发布页。
 
-**跨网使用 Signal v3**：免账号，不需要用户名、密码、Token 或填写 IP。`mqtt.xmszm.top` 仅是保留的域名，协议是 WSS 443。**内置服务尚待运营方完成 DNS 和部署，当前可先用局域网或[自建 Signal v3](hub/README.md)**。设置 → 信令服务可切换自定义 HTTPS 地址；普通用户无需改设置。没有数据中继。
+**跨网使用 Signal v3**：免账号，不需要用户名、密码、Token 或填写 IP。`mqtt.xmszm.top` 仅是保留的域名，协议是 WSS 443。可以在「设置 → 信令服务 → 内置信令 → 测试内置信令」验证实际 WebSocket 握手，不会创建邀请或授权设备。也可以用局域网或[自建 Signal v3](hub/README.md)。设置 → 信令服务可切换自定义 HTTPS 地址；普通用户无需改设置。没有数据中继。
 
 **免费试用信令**：[一键部署到 Render Free](https://render.com/deploy?repo=https://github.com/xmszm/one2all) · [配置与免费限制](hub/README.md#render-免费部署测试用)。维护者部署一次即可，普通用户无需 Render 账号。免费服务可能休眠，冷启动请先访问健康检查。
 
 ## 第一次连接
 
 1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。「电脑 → 添加电脑」默认跨网络，点击「生成在线邀请」。只需要同一 Wi-Fi 时可选「局域网」，不依赖信令。
-2. 选择 **Windows** 或 **Mac / Linux**，复制命令，在自己电脑的 CMD / PowerShell 或 macOS / Linux 终端执行。安装命令从 GitHub 下载并校验脚本和电脑端，无需 Git、Go 或预装 SSH。若已经可以运行 v0.7.0 的 `one2all`，可直接复制短命令 `one2all pair o2p3:…`。
+2. 如果电脑可以直接运行 v0.7.0 的 `one2all`，点 **复制短命令**。内置跨网邀请 `one2all pair o2p3:…` 共 40 个字符，自定义地址和局域网邀请会更长。首次使用或找不到 `one2all` 时，选择 **Windows** 或 **Mac / Linux**，点 **复制安装并配对命令**。该命令包含 GitHub 下载和固定哈希校验，无需 Git、Go 或预装 SSH。
 3. 电脑核对手机公钥指纹和权限，输入 `yes`，按提示选择是否登录自启。跨网邀请还需在手机核对电脑指纹后批准。配对完成后可关闭配对窗口，电脑后台运行。下次手机点击电脑连接，无需重复配对。未部署或网络受限时不保证跨网直连。
 
 > **只执行自己手机刚生成的命令。** 该命令包含 10 分钟有效的邀请，可能留在剪贴板和终端历史中，请勿转发。配对成功后，手机获得当前电脑用户的 Shell、命令执行和文件访问权限。邀请过期不会撤销已有授权。请使用普通用户，不要以管理员或 root 身份运行。
 
-**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.7.0)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **仅复制 one2all 短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.7.0)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **复制短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+
+**排查信令**：健康检查返回 `one2all-signal-v3` 仅表示 HTTP 可用，仍需测试 WebSocket。首次唤醒可能需要约一分钟；新邀请发出前会对 502、503、504 有限重试。出现复制按钮说明邀请已登记。复制后若提示配对中断，请检查电脑终端提示，保持手机面板开启，重新生成并复制新邀请；批准后如未收到确认，先在电脑执行 `one2all signal status`，不要直接重复授权。反馈时只提供报错文字，勿分享邀请命令。
 
 ## 能做什么
 
@@ -61,7 +63,7 @@
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.7.0-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.7.0) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.7.1-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.7.1) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 

@@ -37,3 +37,6 @@ Use a settings row with the existing brand mark, the native router for the updat
 
 ## Signaling preferences
 Use mobile.ListRow and the existing router for signaling settings. Segmented selects built-in or custom. Only custom requires an HTTPS TextInput and a connection check. An AlertDialog confirms applying the current preference to one v3 device; changing the default alone does not migrate devices. No new plugin, custom input or drawing is needed.
+
+## Invitation and diagnostics
+The standard primary button copies only the short command; a separate secondary action keeps the pinned installer under the platform choice. Each copy action has independent feedback. The built-in signal test uses the real WSS challenge and displays elapsed time without saving a preference. Native buttons, text and Show cover diagnostics without adding a modal or exposing the invitation.
