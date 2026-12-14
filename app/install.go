@@ -9,6 +9,8 @@ import (
 
 const releaseBase = "https://github.com/xmszm/one2all/releases/download/" + installerTag + "/"
 
+const quickBase = "https://raw.githubusercontent.com/xmszm/one2all/" + installerCommit + "/bootstrap/"
+
 var invitationArgs = regexp.MustCompile(`^one2all (link o2a2:|join o2n2:)[A-Za-z0-9_-]+$`)
 
 // The parent shell may be either cmd.exe or PowerShell. No dollar variables
@@ -31,6 +33,28 @@ func installCommand(command string, platform int) string {
 		return `(set -e; p=$(mktemp); trap 'rm -f "$p"' EXIT; curl -qfsSL --proto '=https' --max-time 60 ` + releaseBase + `install.sh -o "$p"; h=$(sha256sum <"$p" 2>/dev/null || shasum -a 256 <"$p"); [ "${h%% *}" = ` + shHash + ` ] || exit 1; sh "$p" ` + args + `)`
 	case 2:
 		return command
+	}
+	return ""
+}
+
+// quickInstall uses a commit-addressed copy of the Release script.
+// Unlike installCommand, this path trusts the installer returned by GitHub
+// over HTTPS. Keep the separately pinned variant available for both platforms.
+func quickInstall(command string, platform int) string {
+	if installCommand(command, 2) == "" {
+		return ""
+	}
+	args := strings.TrimPrefix(command, "one2all ")
+	switch platform {
+	case 0:
+		// Neither cmd nor the outer PowerShell should expand a variable here.
+		// Download the complete response before parsing. No pipe into the child:
+		// the node must read the user's explicit consent from the real terminal.
+		return `powershell -NoProfile -c "& ([scriptblock]::Create((irm ` + quickBase + `install.ps1 -ea Stop))) ` + args + `"`
+	case 1:
+		// A failed/partial curl must not execute even a prefix of the response.
+		// The subshell also keeps the download out of the user's shell variables.
+		return `(s=$(curl -qfsS ` + quickBase + `install.sh) && sh -c "$s" -- ` + args + `)`
 	}
 	return ""
 }

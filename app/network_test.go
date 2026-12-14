@@ -185,7 +185,11 @@ func TestPeerCommandInstallsMatchingNode(t *testing.T) {
 	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
 	a.linkCmd.Set(cmd)
 	tt.Advance(time.Second)
-	press(t, tt, "复制安装并配对命令")
+	press(t, tt, "复制一键安装并配对")
+	if got := tt.Clipboard(); got != quickInstall(cmd, 0) || len(got) >= len(installCommand(cmd, 0)) {
+		t.Fatal("first install regression", len(got))
+	}
+	press(t, tt, "复制双重校验命令")
 	if tt.Clipboard() != installCommand(cmd, 0) || !tt.HasText("Mac / Linux") || installCommand(cmd, 0) == "" || installCommand(cmd+";", 2) != "" {
 		t.Fatal("wrong experimental installer")
 	}

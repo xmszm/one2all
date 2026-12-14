@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"strings"
@@ -63,7 +65,11 @@ func TestFirstInstallPicker(t *testing.T) {
 		if i > 0 {
 			press(t, tt, label)
 		}
-		press(t, tt, "复制安装并配对命令")
+		press(t, tt, "复制一键安装并配对")
+		if tt.Clipboard() != quickInstall(cmd, i) || !tt.HasText("再次复制一键命令") {
+			t.Fatal("quick install failed", label)
+		}
+		press(t, tt, "复制双重校验命令")
 		if tt.Clipboard() != installCommand(cmd, i) {
 			t.Fatal(label, tt.Texts())
 		}
@@ -87,5 +93,40 @@ func TestV3Installer(t *testing.T) {
 				t.Fatal("shell metacharacters")
 			}
 		}
+	}
+}
+
+func TestFirstInstallSingleLine(t *testing.T) {
+	if b, err := hex.DecodeString(installerCommit); err != nil || len(b) != 20 {
+		t.Fatal("must use full commit")
+	}
+	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
+	for platform, file := range []string{"install.ps1", "install.sh"} {
+		got := quickInstall(cmd, platform)
+		if len(got) > []int{220, 180}[platform] || strings.ContainsAny(got, "\r\n") || !strings.Contains(got, quickBase+file) || !strings.Contains(got, installerCommit) || !strings.Contains(got, cmd[8:]) || strings.Count(got, "o2p3:") != 1 {
+			t.Fatal("expected compact installer", platform, len(got))
+		}
+		if platform == 0 && strings.Contains(got, "$") {
+			t.Fatal("parent PowerShell expansion")
+		}
+		if platform == 1 && (!strings.Contains(got, "curl -qfsS https://") || strings.Contains(got, "| sh")) {
+			t.Fatal("unsafe or noninteractive curl")
+		}
+		raw, err := os.ReadFile("../bootstrap/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := sha256.Sum256(raw)
+		if hex.EncodeToString(h[:]) != []string{psHash, shHash}[platform] {
+			t.Fatal("bootstrap differs from release installer")
+		}
+		for _, bad := range []string{cmd + ";echo", cmd + "&", cmd + " $(id)", cmd + "\n", "one2all link o2a2:x|sh", "one2all pair foo", ""} {
+			if quickInstall(bad, platform) != "" {
+				t.Fatal("invalid invite accepted")
+			}
+		}
+	}
+	if quickInstall(cmd, 2) != "" {
+		t.Fatal("unknown platform")
 	}
 }

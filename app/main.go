@@ -52,7 +52,7 @@ type app struct {
 	platform   *ui.Signal[int]
 	linkCmd    *ui.Signal[string]
 	linkErr    *ui.Signal[string]
-	copied     *ui.Signal[int] // -1: nothing, 0/1: installer, 2: short command
+	copied     *ui.Signal[int] // -1: nothing; otherwise copyQuick, copyPinned or copyLocal
 	gen        int             // 每生成一条新命令加一，旧命令的结果作废
 	cancelLink context.CancelFunc
 

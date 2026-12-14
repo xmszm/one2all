@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.7.1 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.7.1/io.github.xmszm.one2all-0.7.1-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.7.1) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.7.2 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.7.2/io.github.xmszm.one2all-0.7.2-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.7.2) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.7.0) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,11 +16,11 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。手机端为 **v0.7.1 预览版**，电脑端和 Hub 沿用 **v0.7.0**，APK 使用 one2all 独立发布签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。手机端为 **v0.7.2 预览版**，电脑端和 Hub 沿用 **v0.7.0**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
 
-**v0.7.1 沿用 v0.5.2 起的包名和签名，可从 v0.6.x 和 v0.7.0 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.7.0 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
+**v0.7.2 沿用 v0.5.2 起的包名和签名，可从 v0.6.x、v0.7.0 或 v0.7.1 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.7.0 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
@@ -33,7 +33,7 @@
 ## 第一次连接
 
 1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。「电脑 → 添加电脑」默认跨网络，点击「生成在线邀请」。只需要同一 Wi-Fi 时可选「局域网」，不依赖信令。
-2. 如果电脑可以直接运行 v0.7.0 的 `one2all`，点 **复制短命令**。内置跨网邀请 `one2all pair o2p3:…` 共 40 个字符，自定义地址和局域网邀请会更长。首次使用或找不到 `one2all` 时，选择 **Windows** 或 **Mac / Linux**，点 **复制安装并配对命令**。该命令包含 GitHub 下载和固定哈希校验，无需 Git、Go 或预装 SSH。
+2. 新电脑选 **Windows** 或 **Mac / Linux** → **复制一键安装并配对**，在普通用户的 CMD / PowerShell 或 macOS / Linux 终端粘贴。无需预装 one2all、Git、Go 或 SSH，安装脚本自动判断架构。命令通过 HTTPS 获取 GitHub 固定提交的[引导脚本](bootstrap/)，脚本再校验程序的 SHA-256。若希望在运行脚本前也校验其 SHA-256，请用 **复制双重校验命令**。若终端已能运行 `one2all`，可选 **复制短命令**，内置跨网邀请仅 40 字符。
 3. 电脑核对手机公钥指纹和权限，输入 `yes`，按提示选择是否登录自启。跨网邀请还需在手机核对电脑指纹后批准。配对完成后可关闭配对窗口，电脑后台运行。下次手机点击电脑连接，无需重复配对。未部署或网络受限时不保证跨网直连。
 
 > **只执行自己手机刚生成的命令。** 该命令包含 10 分钟有效的邀请，可能留在剪贴板和终端历史中，请勿转发。配对成功后，手机获得当前电脑用户的 Shell、命令执行和文件访问权限。邀请过期不会撤销已有授权。请使用普通用户，不要以管理员或 root 身份运行。
@@ -63,7 +63,7 @@
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.7.1-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.7.1) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.7.2-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.7.2) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 

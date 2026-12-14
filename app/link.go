@@ -97,52 +97,62 @@ func waitLink(ctx context.Context, ready func(cmd string)) (link.Answer, netip.A
 	return link.Wait(ctx, ln, o, signer)
 }
 
-func (a *app) copyCmd() {
-	a.copyFor(a.platform.Peek())
-}
-func (a *app) copyFor(platform int) {
-	cmd := installCommand(a.linkCmd.Peek(), platform)
+// The short first-install action is deliberately separate from the fully
+// pinned install. Neither the invitation nor a download URL is displayed.
+const (
+	copyQuick = iota
+	copyPinned
+	copyLocal
+)
+
+func (a *app) copyFor(kind int) {
+	command, platform := a.linkCmd.Peek(), a.platform.Peek()
+	var cmd string
+	switch kind {
+	case copyQuick:
+		cmd = quickInstall(command, platform)
+	case copyPinned:
+		cmd = installCommand(command, platform)
+	case copyLocal:
+		cmd = installCommand(command, 2)
+	}
 	if cmd == "" {
 		a.ctx.Toast("请重新生成命令")
 		return
 	}
 	a.ctx.Clipboard().SetText(cmd)
-	a.copied.Set(platform)
-	if platform == 2 {
-		a.ctx.Toast("已复制，需电脑能直接运行本版 one2all")
-	}
+	a.copied.Set(kind)
 }
-
-// The copy action says what goes to the clipboard. Do not render the
-// bearer token, or send it to a URL shortening service.
 func (a *app) commandActions() {
-	ui.PrimaryButton(func() string {
-		if a.copied.Get() == 2 {
-			return "再次复制短命令"
-		}
-		return "复制短命令"
-	}).Style(action).OnClick(func() { a.copyFor(2) })
-	ui.Text("适用于终端里能直接运行 one2all 的电脑。").Style(secondary)
-	ui.Text("首次安装或找不到命令？").Style(sectionTitle)
-	a.platformPicker()
-	ui.Button(func() string {
-		if a.copied.Get() == a.platform.Get() {
-			return "再次复制安装命令"
-		}
-		return "复制安装并配对命令"
-	}).Style(s.Height(48), s.Width(s.Fill)).OnClick(a.copyCmd)
-}
-func (a *app) platformPicker() {
 	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux")
 	ui.Text(func() string {
-		switch a.platform.Get() {
-		case 0:
-			return "在 CMD 或 PowerShell 粘贴。长命令含 GitHub 下载和校验。"
-		case 1:
-			return "在终端粘贴。长命令用 curl 从 GitHub 下载并校验。"
+		if a.platform.Get() == 0 {
+			return "粘贴到 CMD 或 PowerShell，无需预装 one2all。"
 		}
-		return "适用于终端中已经能运行 one2all 的电脑。"
+		return "粘贴到终端，使用 curl，无需预装 one2all。"
 	}).Style(secondary)
+	ui.PrimaryButton(func() string {
+		if a.copied.Get() == copyQuick {
+			return "再次复制一键命令"
+		}
+		return "复制一键安装并配对"
+	}).Style(action).OnClick(func() { a.copyFor(copyQuick) })
+	ui.Text("一键命令信任 GitHub 提供的脚本，脚本校验电脑端。要先校验脚本，请选双重校验。").Style(secondary)
+	ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+		ui.Button(func() string {
+			if a.copied.Get() == copyPinned {
+				return "再次复制双重校验"
+			}
+			return "复制双重校验命令"
+		}).Style(s.Grow(1), s.Height(48), s.FontSize(14)).OnClick(func() { a.copyFor(copyPinned) })
+		ui.Button(func() string {
+			if a.copied.Get() == copyLocal {
+				return "再次复制短命令"
+			}
+			return "复制短命令"
+		}).Style(s.Grow(1), s.Height(48), s.FontSize(14)).OnClick(func() { a.copyFor(copyLocal) })
+	})
+	ui.Text("短命令只适用于已经能运行 one2all 的电脑。").Style(secondary)
 }
 
 // 邀请只进入剪贴板，页面显示用于核对的手机公钥指纹。
