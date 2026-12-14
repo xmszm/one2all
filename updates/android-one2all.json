@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.3",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 手机和电脑都更新后，已通过信令配对的设备可以在同一 IPv4 局域网内直接互认，无需重新配对。未发现设备再尝试跨网 P2P。\n- 修复两端时钟有偏差时，协商消息被丢弃导致信令超时的问题。不会修改系统时间。\n- 添加电脑直接显示 one2all 加六位短码，不必加 pair。设备列表显示当前局域网地址，不把它保存成独立授权。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.3-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24404544,
+        "digest": "sha256:20c0d9687f43a2c511cffcaa6687f42f69b2bb150d95eac76410414a8aab7835"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.2",
     "draft": false,
     "prerelease": true,
