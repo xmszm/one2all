@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.7.3",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 第一次使用也能一行安装并配对。内置跨网邀请：Windows PowerShell 用 irm 开头，共 82 个字符；Linux / macOS 用 curl 开头，共 81 个字符。\n- 一键命令信任 GitHub Pages 上的版本化脚本，仍校验电脑端 SHA-256。邀请只在本地传参，不进入下载地址。电脑仍需核对指纹、确认授权。\n- CMD 请用「复制双重校验命令」。已能运行 one2all 的电脑仍可用 40 字符短命令。电脑端和 Hub 沿用 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.3-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24175868,
+        "digest": "sha256:62064ba7fed54b56fc2a7cc2af78c7f8c78733f9a2a1d78f8c39116ab7f14193"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.7.2",
     "draft": false,
     "prerelease": true,
