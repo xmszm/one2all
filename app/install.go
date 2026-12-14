@@ -9,7 +9,7 @@ import (
 
 const releaseBase = "https://github.com/xmszm/one2all/releases/download/" + installerTag + "/"
 
-const quickBase = "https://raw.githubusercontent.com/xmszm/one2all/" + installerCommit + "/bootstrap/"
+const quickBase = "https://xmszm.github.io/one2all/" + quickRevision + "/"
 
 var invitationArgs = regexp.MustCompile(`^one2all (link o2a2:|join o2n2:)[A-Za-z0-9_-]+$`)
 
@@ -37,24 +37,25 @@ func installCommand(command string, platform int) string {
 	return ""
 }
 
-// quickInstall uses a commit-addressed copy of the Release script.
-// Unlike installCommand, this path trusts the installer returned by GitHub
-// over HTTPS. Keep the separately pinned variant available for both platforms.
+// Pages paths are versioned but not immutable. For independent verification
+// of the script itself, use installCommand rather than the quick path.
 func quickInstall(command string, platform int) string {
 	if installCommand(command, 2) == "" {
 		return ""
 	}
-	args := strings.TrimPrefix(command, "one2all ")
+	// The wrapper restores the fixed v3 prefix; keep the full 128-bit secret
+	// and optional custom endpoint. LAN and legacy tokens retain their prefix.
+	_, token, _ := strings.Cut(strings.TrimPrefix(command, "one2all "), " ")
+	token = strings.TrimPrefix(token, "o2p3:")
 	switch platform {
 	case 0:
-		// Neither cmd nor the outer PowerShell should expand a variable here.
-		// Download the complete response before parsing. No pipe into the child:
-		// the node must read the user's explicit consent from the real terminal.
-		return `powershell -NoProfile -c "& ([scriptblock]::Create((irm ` + quickBase + `install.ps1 -ea Stop))) ` + args + `"`
+		// PowerShell only. The response yields a script block. Bind the token as
+		// a literal argument (including leading '-') outside the script source.
+		return `irm ` + quickBase + `w.txt|%{& (iex $_) '` + token + `'}`
 	case 1:
-		// A failed/partial curl must not execute even a prefix of the response.
-		// The subshell also keeps the download out of the user's shell variables.
-		return `(s=$(curl -qfsS ` + quickBase + `install.sh) && sh -c "$s" -- ` + args + `)`
+		// The wrapper parses as a single subshell and reopens /dev/tty for
+		// consent. Never pass the invitation to curl or in the request URL.
+		return `curl -qfsS ` + quickBase + `s.sh|sh -s -- ` + token
 	}
 	return ""
 }

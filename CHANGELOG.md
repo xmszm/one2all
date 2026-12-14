@@ -1,5 +1,11 @@
 # 更新记录
 
+## v0.7.3 · curl 与 PowerShell 短安装命令
+
+- 第一次使用也能一行安装并配对。内置跨网邀请：Windows PowerShell 用 irm 开头，共 82 个字符；Linux / macOS 用 curl 开头，共 81 个字符。
+- 一键命令信任 GitHub Pages 上的版本化脚本，仍校验电脑端 SHA-256。邀请只在本地传参，不进入下载地址。电脑仍需核对指纹、确认授权。
+- CMD 请用「复制双重校验命令」。已能运行 one2all 的电脑仍可用 40 字符短命令。电脑端和 Hub 沿用 v0.7.0。
+
 ## v0.7.2 · 首次安装一键命令
 
 - 新电脑也能复制一条较短的安装配对命令，不需要提前装 one2all。Windows 支持 CMD 和 PowerShell，macOS / Linux 使用 curl。

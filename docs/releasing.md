@@ -2,8 +2,8 @@
 
 `master` 是默认分支。每个公开版本使用一个带注释的 `vX.Y.Z` 标签，并将可下载文件附在对应的 GitHub Release；不把构建目录、调试截图、私钥或签名库放进 Git。
 
-1. 在 `app/mygo.json` 和三个 `scripts/install*` 模板、`CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志。分叉项目还要替换 `app/install.go` 的 Release 和 Raw 地址，以及模板中的仓库地址。
-2. 使用 Python 3.10+、Go 1.27.5 和 Android 工具链。在项目根目录执行 `python scripts/package.py nodes`。它交叉编译电脑端和 Hub，填充三个安装器中的二进制 SHA-256，并把两个已填充的电脑安装器复制到 `bootstrap/`。检查 SHA-256 后先单独提交并推送 `bootstrap/`，再运行 `python scripts/package.py android-metadata vX.Y.Z`，生成 `app/release_gen.go`。脚本固定 `bootstrap/` 所在的完整提交并逐字节比对；用 GitHub Raw 的完整提交地址下载并确认一致后再发布手机包。不要使用可变分支链接。记得同步 `hub/README.md` 命令中的安装脚本 SHA-256。**源文件是模板，不要把未经填充的模板当作安装包。**
+1. 在 `app/mygo.json` 和三个 `scripts/install*` 模板、`CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志。分叉项目还要替换 `app/install.go` 的 Release 和 Pages 地址，以及模板中的仓库地址。
+2. 使用 Python 3.10+、Go 1.27.5 和 Android 工具链。在项目根目录执行 `python scripts/package.py nodes`。它交叉编译电脑端和 Hub，填充三个安装器中的二进制 SHA-256，并把两个已填充的电脑安装器复制到 `bootstrap/`。检查 SHA-256 后先提交并推送 `bootstrap/`，按下文发布新版短入口，再运行 `python scripts/package.py android-metadata vX.Y.Z`，生成 `app/release_gen.go`。脚本固定 `bootstrap/` 所在的完整提交并逐字节比对；同时检查当前 Pages 包装脚本是否原样嵌入对应的安装器。记得同步 `hub/README.md` 命令中的安装脚本 SHA-256。**源文件是模板，不要把未经填充的模板当作安装包。**
 3. 运行四模块 `go test ./...`、`go vet ./...` 及 `app` 的 `go tool mygo vet .`。从 `app` 运行 `go tool mygo doctor`。执行 `python scripts/package.py android-release`，生成 APK、第三方声明和 `SHA256SUMS.txt`。使用空的 `dist/vX.Y.Z/` 起步；核对只包含本版文件。
 4. 提交源码和生成的 `app/release_gen.go`。创建并推送标签，先创建草稿 Release，上传校验清单、声明、三份脚本、APK、六个电脑端和四个 Hub 包。核对资产哈希再发布。不要覆盖已发布的二进制文件；签名、编译器、源码或包发生变化时发新版本。
 5. 发布后执行 `python scripts/package.py index preview`（正式版改用 `index stable`），提交并推送 `updates/android-one2all.json`。该文件只用于 GitHub API 限流或网络错误时的备用检查，必须与公开 Release 的标签、预览状态和 APK 哈希一致。
@@ -22,6 +22,12 @@ Android 源码在 `app/mygo.json` 的 `android.identifier` 固定为 `io.github.
 ## D2 图标
 
 原始黑白两版位于 `app/brand/`。只在修改图形时需要安装 Pillow、PyMuPDF 并运行 `python scripts/icons.py`，将生成的三个 PNG 一起提交。`python scripts/package.py android` 会将 `app/android-res/` 的夜间资源放进 MyGo Android 宿主项目；从全新克隆直接执行 `go tool mygo build` 不包含该额外夜间资源。桌面图标是否随系统变化由启动器决定，与应用内外观设置无关。
+
+## 首次安装短入口
+
+- 仅在更换安装器或包装逻辑时，选择从未使用过的数字目录 `N`，运行 `python scripts/quick_install.py N` 并更新 `scripts/package.py` 的 `quick_revision`。保留历史路径不变，不要手改生成的 `pages/N/`。Unix 文件用完整子 Shell 包裹并从 `/dev/tty` 读确认；PowerShell 文件按纯文本提供，返回接受本地参数的脚本块。不要把邀请放进 URL。
+- 提交 `pages/` 后执行 `git subtree push --prefix=pages origin gh-pages`。项目 GitHub Pages 仅从 `gh-pages` 根目录发布这一子树，开启 HTTPS，保留 `.nojekyll`。默认开发分支仍是 `master`。不要发布整个仓库、存放密钥或添加第三方统计。
+- 用 HTTPS 下载 `https://xmszm.github.io/one2all/N/` 下的 `s.sh` 和 `w.txt`，必须直接返回 200 且与仓库逐字节相同。发布 APK 前测试真实交互终端、下载失败、拒绝授权、程序哈希不符和有效参数传递。Pages 可变，不能替代双重校验。
 
 ## 仅 Android 修订
 

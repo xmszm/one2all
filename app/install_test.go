@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"one2all/core/online"
 )
 
 func TestInstallerCommand(t *testing.T) {
@@ -100,27 +102,31 @@ func TestFirstInstallSingleLine(t *testing.T) {
 	if b, err := hex.DecodeString(installerCommit); err != nil || len(b) != 20 {
 		t.Fatal("must use full commit")
 	}
-	cmd := "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA"
+	const secret = "ABCDEFGHIJKLMNOPQRSTUA"
+	cmd := "one2all pair o2p3:" + secret
 	for platform, file := range []string{"install.ps1", "install.sh"} {
 		got := quickInstall(cmd, platform)
-		if len(got) > []int{220, 180}[platform] || strings.ContainsAny(got, "\r\n") || !strings.Contains(got, quickBase+file) || !strings.Contains(got, installerCommit) || !strings.Contains(got, cmd[8:]) || strings.Count(got, "o2p3:") != 1 {
+		endpoint := []string{"w.txt", "s.sh"}[platform]
+		want := []string{"irm " + quickBase + "w.txt|%{& (iex $_) '" + secret + "'}", "curl -qfsS " + quickBase + "s.sh|sh -s -- " + secret}[platform]
+		if got != want || len(got) > []int{82, 81}[platform] {
 			t.Fatal("expected compact installer", platform, len(got))
 		}
-		if platform == 0 && strings.Contains(got, "$") {
-			t.Fatal("parent PowerShell expansion")
+		wrapper, err := os.ReadFile("../pages/" + quickRevision + "/" + endpoint)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if platform == 1 && (!strings.Contains(got, "curl -qfsS https://") || strings.Contains(got, "| sh")) {
-			t.Fatal("unsafe or noninteractive curl")
+		if platform == 1 && (!bytes.HasPrefix(wrapper, []byte("(\n")) || !bytes.HasSuffix(wrapper, []byte("\n)\n")) || !bytes.Contains(wrapper, []byte("exec </dev/tty"))) {
+			t.Fatal("missing interactive shell guard")
 		}
 		raw, err := os.ReadFile("../bootstrap/" + file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		h := sha256.Sum256(raw)
-		if hex.EncodeToString(h[:]) != []string{psHash, shHash}[platform] {
+		if !bytes.Contains(wrapper, raw) || hex.EncodeToString(h[:]) != []string{psHash, shHash}[platform] {
 			t.Fatal("bootstrap differs from release installer")
 		}
-		for _, bad := range []string{cmd + ";echo", cmd + "&", cmd + " $(id)", cmd + "\n", "one2all link o2a2:x|sh", "one2all pair foo", ""} {
+		for _, bad := range []string{cmd + ";echo", cmd + "&", cmd + " $(id)", cmd + "'", cmd + "|sh", cmd + "\n", "one2all link o2a2:x|sh", "one2all pair foo", ""} {
 			if quickInstall(bad, platform) != "" {
 				t.Fatal("invalid invite accepted")
 			}
@@ -128,5 +134,19 @@ func TestFirstInstallSingleLine(t *testing.T) {
 	}
 	if quickInstall(cmd, 2) != "" {
 		t.Fatal("unknown platform")
+	}
+}
+
+func TestQuickInstallerLocalArguments(t *testing.T) {
+	const secret = "-BCDEFGHIJKLMNOPQRSTUA"
+	for _, cmd := range []string{(online.Ticket{Address: "https://custom.example:8443", Secret: secret}).Command(), "one2all link o2a2:x_1-", "one2all join o2n2:abc"} {
+		want := strings.TrimPrefix(strings.Fields(cmd)[2], "o2p3:")
+		for i := range 2 {
+			got := quickInstall(cmd, i)
+			fetch, run, ok := strings.Cut(got, "|")
+			if !ok || strings.Contains(fetch, want) || strings.Count(run, want) != 1 || strings.ContainsAny(got, "\r\n") {
+				t.Fatal("local argument mismatch", i)
+			}
+		}
 	}
 }

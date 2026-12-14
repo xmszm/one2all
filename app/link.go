@@ -127,9 +127,9 @@ func (a *app) commandActions() {
 	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux")
 	ui.Text(func() string {
 		if a.platform.Get() == 0 {
-			return "粘贴到 CMD 或 PowerShell，无需预装 one2all。"
+			return "在 PowerShell 粘贴 irm 命令。用 CMD 请选择双重校验。"
 		}
-		return "粘贴到终端，使用 curl，无需预装 one2all。"
+		return "在终端粘贴 curl 命令，无需预装 one2all。"
 	}).Style(secondary)
 	ui.PrimaryButton(func() string {
 		if a.copied.Get() == copyQuick {
@@ -137,7 +137,7 @@ func (a *app) commandActions() {
 		}
 		return "复制一键安装并配对"
 	}).Style(action).OnClick(func() { a.copyFor(copyQuick) })
-	ui.Text("一键命令信任 GitHub 提供的脚本，脚本校验电脑端。要先校验脚本，请选双重校验。").Style(secondary)
+	ui.Text("一键命令会运行 GitHub Pages 上的脚本并校验电脑端。要先校验脚本，请选双重校验。").Style(secondary)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Button(func() string {
 			if a.copied.Get() == copyPinned {
