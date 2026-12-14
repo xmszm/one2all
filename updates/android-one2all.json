@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 电脑、手机、信令服务和安装脚本统一为 v0.8.0。电脑支持 version、update，监控页可查看新版节点版本。\n- Windows 一键命令兼容 CMD 和 PowerShell。新版电脑可直接运行 one2all 加 6 位短码；核对手机指纹并在电脑授权，手机自动添加。\n- 切回应用时检查连接，等待中的短码在有效期内尝试原码恢复。已开始配对、过期或取消的邀请不自动重发。\n- 更新页只展示可用新版的变化。可直接下载并校验 APK，安装由 Android 系统确认，不再跳转 GitHub。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24374400,
+        "digest": "sha256:223ec0dd7cd12f48414a6763ff9db77f8653fc2e03988bb3bf25cb059bc2644e"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.7.3",
     "draft": false,
     "prerelease": true,
