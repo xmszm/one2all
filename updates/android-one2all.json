@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- Windows 跨网配对遇到受支持的旧节点时，先显示程序路径和停机提示。保存工作并输入 upgrade，再核对手机指纹、授权后切换，不必另找旧程序执行 stop。\n- 保留主机密钥和局域网授权。确认切换会结束原终端；取消、短码过期或验证失败不会为配对停止旧节点。\n- 修复用错误版本执行 stop 时误删运行记录的问题。手机、电脑端、Hub 和安装脚本同步更新。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24374400,
+        "digest": "sha256:65bdff6e67005f52332b1c099dbfb1e3a5f1f4e2d11fe172cebe8c3322bd3860"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.0",
     "draft": false,
     "prerelease": true,
