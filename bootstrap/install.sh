@@ -3,7 +3,7 @@
 set -eu
 umask 077
 case ${1-} in link|join|pair|help) ;; *) echo 'Expected link, join, pair or help' >&2; exit 2;; esac
-version=v0.8.2
+version=v0.8.3
 base="https://github.com/xmszm/one2all/releases/download/$version"
 case $(uname -s) in Linux) os=linux;; Darwin) os=darwin;; *) echo 'Unsupported OS' >&2; exit 1;; esac
 case $(uname -m) in x86_64|amd64) cpu=amd64;; aarch64|arm64) cpu=arm64;; *) echo 'Unsupported CPU' >&2; exit 1;; esac
@@ -15,10 +15,10 @@ tmp=$(mktemp -d "$dir/download.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 fetch() { curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 180 "$base/$1" -o "$tmp/$1"; }
 case $asset in
-    one2all-linux-amd64) expected='95f6022fe528f4111d9033e9d36f3a35123b4696c10a08e8cace98c0d10b5461';;
-    one2all-linux-arm64) expected='995f53a70efe994aec38cdc5818fe5f075f565d6e3ea03f348e0081c964b341e';;
-    one2all-darwin-amd64) expected='6488c88927089403fade729e4b2b393d71b4db5754c281a7d8cde5dd9e72506e';;
-    one2all-darwin-arm64) expected='53415db0585b7b3f8802c505db512353de445a3f3a3325560e7913c6508e2635';;
+    one2all-linux-amd64) expected='5e5b4e8a184cbb011984d3b4ac1abdb45a17dddc7d8fd135beb4b7abb5d38de8';;
+    one2all-linux-arm64) expected='0dafded33ea8302aae84104c02a6716f1e03d555855d6abdc070fc0cbf81999f';;
+    one2all-darwin-amd64) expected='85da14f0de08a7b880ed7697d6d9075eb5eef1ce34fde2453cce03d42b740f33';;
+    one2all-darwin-arm64) expected='9d3513c4905249611e66ce0ef316c9e7e81d567b5849374ab9df3e720796b2b7';;
 esac
 case $expected in ''|*[!a-f0-9]*) echo 'Invalid checksum' >&2; exit 1;; esac
 [ ${#expected} -eq 64 ] || exit 1
