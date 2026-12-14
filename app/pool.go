@@ -29,6 +29,8 @@ type clientPool struct {
 	connect func(context.Context, node, string, ssh.Signer) (*ssh.Client, string, error)
 }
 
+const dialLimit = 42 * time.Second
+
 var connections = clientPool{connect: dial}
 
 func (p *clientPool) acquire(ctx context.Context, n node, code string, key ssh.Signer) (*ssh.Client, string, func(), error) {
@@ -90,7 +92,7 @@ func (p *clientPool) open(life context.Context, k poolKey, s *sharedConn, n node
 		p.mu.Unlock()
 		s.cancel()
 	}()
-	ctx, cancel := context.WithTimeout(life, 28*time.Second)
+	ctx, cancel := context.WithTimeout(life, dialLimit)
 	s.client, s.fp, s.err = p.connect(ctx, n, "", key)
 	cancel()
 	close(s.ready)

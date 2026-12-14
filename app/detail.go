@@ -81,8 +81,8 @@ func detailHeader(m *monitor) {
 		}
 		ui.Show(func() bool { return !m.online.Get() }, func() {
 			ui.Text(func() string {
-				if state := m.state.Get(); len([]rune(state)) > 8 {
-					return state
+				if hint := m.issue.Get(); hint != "" {
+					return hint
 				}
 				if st := m.status.Get(); st != nil {
 					return "上次更新 " + st.Time.Local().Format("01-02 15:04:05") + "，正在尝试重连"

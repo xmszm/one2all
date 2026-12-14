@@ -152,7 +152,7 @@ func (a *app) commandActions() {
 			return "复制短命令"
 		}).Style(s.Grow(1), s.Height(48), s.FontSize(14)).OnClick(func() { a.copyFor(copyLocal) })
 	})
-	ui.Text("短命令只适用于已经能运行 one2all 的电脑。").Style(secondary)
+	ui.Text("短命令需要已安装 one2all。").Style(secondary)
 }
 
 // 仅显示内置信令的短码和核对用指纹，完整命令只进入剪贴板。

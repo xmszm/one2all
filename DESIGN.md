@@ -40,3 +40,5 @@ Use mobile.ListRow and the existing router for signaling settings. Segmented sel
 
 ## Invitation and diagnostics
 The standard primary button copies the one-line first installer for the selected platform. The native text under the segmented control names CMD / PowerShell or macOS/Linux (`curl`). Two native secondary buttons offer an extra script digest check or an installed-only short command; explain these trust and installation requirements before copying. Each copy action has independent feedback. The built-in signal test uses the real WSS challenge and displays elapsed time without saving a preference. Native buttons, text and Show cover diagnostics without adding a modal or exposing the full command.
+
+Use the native ui.Badge for a short connection-stage label and ui.Text in monitoring for the actionable explanation. Do not substitute a generic error based on label length. Only fresh monitoring data marks a device online.

@@ -5,6 +5,7 @@ package mesh
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"sync/atomic"
@@ -19,9 +20,16 @@ const (
 	channelName = "one2all-p2p-v2"
 	// Both ends select their own STUN configuration. No remote server-supplied URLs.
 	PublicSTUN = "stun:stun.cloudflare.com:3478"
-	Timeout    = 6 * time.Second
+	// Both peers collect candidates; a WSS round trip must not consume
+	// the time needed for ICE checks and DTLS after the answer arrives.
+	gatherTimeout  = 4 * time.Second
+	connectTimeout = 9 * time.Second
+	Timeout        = gatherTimeout + online.SignalLifetime + connectTimeout
 )
 
+var ErrCandidates = errors.New("无法获取直连地址")
+var ErrExchange = errors.New("信令协商失败")
+var ErrConnectivity = errors.New("P2P 直连未建立")
 var ErrUnavailable = errors.New("P2P 直连失败，请检查网络或切回同一局域网")
 
 type Options struct {
@@ -100,7 +108,9 @@ func (p *peer) channel(dc *webrtc.DataChannel) {
 		}
 	})
 }
-func (p *peer) gather(ctx context.Context, desc webrtc.SessionDescription) ([]byte, error) {
+func (p *peer) gather(parent context.Context, desc webrtc.SessionDescription) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(parent, gatherTimeout)
+	defer cancel()
 	done := webrtc.GatheringCompletePromise(p.pc)
 	if err := p.pc.SetLocalDescription(desc); err != nil {
 		return nil, err
@@ -116,7 +126,9 @@ func (p *peer) gather(ctx context.Context, desc webrtc.SessionDescription) ([]by
 	}
 	return []byte(local.SDP), nil
 }
-func (p *peer) wait(ctx context.Context) (net.Conn, error) {
+func (p *peer) wait(parent context.Context) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(parent, connectTimeout)
+	defer cancel()
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -161,11 +173,13 @@ func (o Options) Dial(parent context.Context, exchange Exchange) (net.Conn, erro
 	}
 	offer, err := p.gather(ctx, desc)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrCandidates, err)
 	}
-	answer, err := exchange(ctx, string(offer))
+	signalCtx, end := context.WithTimeout(ctx, online.SignalLifetime)
+	answer, err := exchange(signalCtx, string(offer))
+	end()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrExchange, err)
 	}
 	if !online.ValidSDP(answer) {
 		return nil, online.ErrInvalid
@@ -174,8 +188,11 @@ func (o Options) Dial(parent context.Context, exchange Exchange) (net.Conn, erro
 		return nil, err
 	}
 	c, err := p.wait(ctx)
-	keep = err == nil
-	return c, err
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrConnectivity, err)
+	}
+	keep = true
+	return c, nil
 }
 
 // Answer is called only after the desktop verified the phone's signed offer.
@@ -205,12 +222,15 @@ func (o Options) Answer(parent context.Context, offer string, send func(string) 
 	}
 	answer, err := p.gather(ctx, desc)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrCandidates, err)
 	}
 	if err = send(string(answer)); err != nil {
 		return nil, err
 	}
 	c, err := p.wait(ctx)
-	keep = err == nil
-	return c, err
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrConnectivity, err)
+	}
+	keep = true
+	return c, nil
 }

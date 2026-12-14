@@ -106,7 +106,7 @@ func (a *app) inviteOnline() {
 	wake := make(chan struct{}, 1)
 	n.wake = wake
 	var until string
-	waiting := func() { n.message.Set("请在电脑上核对手机指纹并授权。短码有效至 " + until + "。") }
+	waiting := func() { n.message.Set("短码有效至 " + until + "。") }
 	go func() {
 		defer cancel()
 		var grant online.Grant
@@ -148,7 +148,7 @@ func (a *app) inviteOnline() {
 						stage = stageReview
 						post(func() {
 							a.linkCmd.Set("")
-							n.message.Set("正在配对。请在电脑上核对下方手机指纹并确认授权。")
+							n.message.Set("正在配对。若电脑提示确认，请核对下方手机指纹。")
 						})
 					},
 					Approved: func() { stage = stageApproved; post(func() { n.message.Set("正在等待电脑保存授权…") }) },
@@ -177,6 +177,11 @@ func (a *app) inviteOnline() {
 				return
 			}
 			a.query.Set("")
+			// A fresh binding can replace a previously rejected authorization
+			// without changing its fingerprint or endpoint. Restart that monitor.
+			if m := a.monitors[grant.HostID()]; m != nil {
+				m.stop()
+			}
 			a.remember(node{Name: grant.Name, HostKey: grant.HostID(), Hub: addr, P2P: true, V3: true})
 			a.adding.Set(false)
 		})
@@ -194,7 +199,7 @@ func (a *app) onlineForm() {
 	n := a.network
 	ui.Show(func() bool { return !n.busy.Get() }, func() {
 		ui.Text("一次配对，无需账号").Style(sectionTitle)
-		ui.Text("短码仅供自己使用。在电脑上核对手机指纹并授权，手机将自动添加电脑。终端与文件只走直连，不中继。").Style(secondary)
+		ui.Text("仅在自己的电脑上配对。授权后手机可访问终端和文件，电脑默认后台运行并登录自启。只走直连，不中继。").Style(secondary)
 		ui.Text(func() string { return "信令：" + n.address.Get() + " · Cloudflare STUN" }).Style(secondary, s.BreakAll(true))
 		ui.PrimaryButton("生成在线邀请").Style(action).Disabled(func() bool { return n.admin.Get() == "" }).OnClick(a.inviteOnline)
 	})
@@ -206,6 +211,7 @@ func (a *app) onlineForm() {
 	ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
 		ui.Show(func() bool { return n.address.Get() == online.DefaultHub }, func() {
 			ui.Text(func() string { return strings.TrimPrefix(a.linkCmd.Get(), "one2all pair ") }).Style(s.Font("monospace"), s.FontSize(28), s.FontWeight(s.Semibold))
+			ui.Text("已安装新版？运行 one2all pair，输入短码即授权并登录自启。仅限自己的电脑。").Style(secondary)
 		})
 		a.commandActions()
 		ui.Text("可切换应用。勿转发，关闭面板即取消。").Style(secondary)

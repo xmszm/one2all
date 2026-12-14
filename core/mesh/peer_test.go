@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestNoRelayConfiguration(t *testing.T) {
@@ -15,6 +16,20 @@ func TestNoRelayConfiguration(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, e := (Options{}).Dial(ctx, nil); !errors.Is(e, context.Canceled) {
+		t.Fatal(e)
+	}
+}
+
+func TestExchangeHasIndependentBudget(t *testing.T) {
+	sentinel := errors.New("simulated signaling failure")
+	_, e := (Options{LoopbackOnly: true}).Dial(t.Context(), func(ctx context.Context, _ string) (string, error) {
+		d, ok := ctx.Deadline()
+		if !ok || time.Until(d) < 12*time.Second || time.Until(d) > 15*time.Second {
+			t.Fatal("signaling budget swallowed by gathering")
+		}
+		return "", sentinel
+	})
+	if !errors.Is(e, ErrExchange) || !errors.Is(e, sentinel) {
 		t.Fatal(e)
 	}
 }

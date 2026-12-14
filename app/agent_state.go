@@ -351,7 +351,7 @@ func inspectComputer(parent context.Context, n node, op string) (string, error) 
 	if n.HostKey == "" || op != "connect" && op != "status" && op != "sessions" {
 		return "", errors.New("设备或操作未授权")
 	}
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	ctx, cancel := context.WithTimeout(parent, dialLimit+4*time.Second)
 	defer cancel()
 	signer, err := clientSigner()
 	if err != nil {

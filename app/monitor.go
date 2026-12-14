@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"one2all/core/mesh"
 	"one2all/core/status"
 
 	"github.com/egoist/mygo/ui"
@@ -38,6 +37,7 @@ type monitor struct {
 	hist    *ui.Signal[[]sample]
 	online  *ui.Signal[bool]
 	state   *ui.Signal[string]
+	issue   *ui.Signal[string]
 	route   *ui.Signal[string]
 	latency *ui.Signal[string]
 
@@ -52,6 +52,7 @@ func newMonitor(n node) *monitor {
 		hist:   ui.NewSignalFunc[[]sample](nil, func(a, b []sample) bool { return false }),
 		online: ui.NewSignal(false),
 		state:  ui.NewSignal("未连接"),
+		issue:  ui.NewSignal(""),
 		route:  ui.NewSignal(""), latency: ui.NewSignal(""),
 	}
 	m.n.Store(&n)
@@ -117,12 +118,14 @@ func (m *monitor) push(st *status.Status) {
 	m.status.Set(st)
 	m.online.Set(true)
 	m.state.Set("在线")
+	m.issue.Set("")
 }
 
 func (m *monitor) fail(msg string) {
 	m.prev = nil
 	m.online.Set(false)
 	m.state.Set(msg)
+	m.issue.Set("")
 	m.route.Set("")
 	m.latency.Set("")
 }
@@ -132,7 +135,7 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 	attempt := 0
 	for {
 		c.Post(func() {
-			if ctx.Err() == nil && !m.online.Peek() {
+			if ctx.Err() == nil && !m.online.Peek() && m.issue.Peek() == "" {
 				m.state.Set("连接中…")
 			}
 		})
@@ -144,18 +147,13 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 			attempt = 0
 		}
 		attempt++
-		msg := "离线"
-		if errors.Is(err, mesh.ErrUnavailable) {
-			msg = "P2P 直连失败，请检查网络或切回同一局域网"
-		}
+		msg, hint := connectionIssue(err)
 		var fe fatalError
 		fatal := errors.As(err, &fe)
-		if fatal {
-			msg = err.Error()
-		}
 		c.Post(func() {
 			if ctx.Err() == nil {
 				m.fail(msg)
+				m.issue.Set(hint)
 			}
 		})
 		if fatal {
@@ -173,7 +171,7 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error) {
 	signer, err := clientSigner()
 	if err != nil {
-		return false, err
+		return false, errPhoneKey
 	}
 	cl, _, release, err := connections.acquire(ctx, m.node(), "", signer)
 	if err != nil {

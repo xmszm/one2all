@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -155,24 +156,69 @@ func moveOwner(dir string, key ssh.Signer, raw []byte, o signalOwner, addr strin
 		return nil
 	})
 }
-func runSignalPair(args []string) error {
-	if len(args) != 1 {
-		return errors.New("用法: one2all pair <手机邀请>")
+
+// In interactive mode typing the code from one's own phone is the single
+// authorization action. Never treat an argument supplied by a downloaded
+// script, a pipe, or a legacy invitation as interactive consent.
+func requestShort(in *bufio.Reader, out io.Writer) (online.ShortCode, error) {
+	fmt.Fprintln(out, "仅输入自己手机上的 6 位短码。提交即长期授权该手机以当前用户身份使用终端、命令和文件，并开启后台运行和登录自启。")
+	fmt.Fprintln(out, "仅 P2P 直连；TCP 2222 仍限独立局域网授权。撤销：one2all signal off；关闭自启：one2all autostart off。")
+	fmt.Fprint(out, "输入手机短码并授权（直接回车取消）：")
+	line, err := in.ReadString('\n')
+	if err != nil || strings.TrimSpace(line) == "" {
+		return online.ShortCode{}, errors.New("已取消配对")
 	}
-	t, e := online.ParseTicket(args[0])
-	short, shortErr := online.ParseShort(args[0])
-	addr := t.Address
-	if shortErr == nil {
-		addr = short.Address
-	} else if e != nil {
-		return e
+	code, err := online.ParseShort(strings.TrimSpace(line))
+	if err != nil || code.Address != online.DefaultHub {
+		return online.ShortCode{}, errors.New("只接受内置信令的 6 位短码，自定义服务请使用手机复制的命令")
+	}
+	return code, nil
+}
+func confirmGrant(in *bufio.Reader, out io.Writer, g online.Grant, typed bool) (allowed, startup bool) {
+	fmt.Fprintf(out, "手机指纹：%s\n电脑指纹：%s\n", g.AdminID(), g.HostID())
+	if typed {
+		return true, true
+	}
+	fmt.Fprintln(out, "请核对自己手机上的指纹。授权允许长期访问终端、命令和文件，后台运行并默认登录自启。TCP 2222 仅限独立局域网授权。")
+	fmt.Fprintln(out, "撤销：one2all signal off；关闭自启：one2all autostart off。")
+	fmt.Fprint(out, "输入 yes 授权并自启，输入 manual 授权但不新增自启，其他输入取消：")
+	line, err := in.ReadString('\n')
+	if err != nil {
+		return false, false
+	}
+	switch strings.TrimSpace(line) {
+	case "yes":
+		return true, true
+	case "manual":
+		return true, false
+	}
+	return false, false
+}
+func runSignalPair(args []string) error {
+	if len(args) > 1 {
+		return errors.New("用法: one2all pair [手机邀请]")
+	}
+	typed := len(args) == 0
+	var t online.Ticket
+	var short online.ShortCode
+	if !typed {
+		var err error
+		short, err = online.ParseShort(args[0])
+		if err != nil {
+			t, err = online.ParseTicket(args[0])
+			if err != nil {
+				return err
+			}
+		}
 	}
 	dir, e := configDir()
 	if e != nil {
 		return e
 	}
-	if _, e = os.Stat(filepath.Join(dir, ownerFile)); !errors.Is(e, os.ErrNotExist) {
-		return errors.New("请先检查 one2all signal status；更换绑定前需在电脑上执行 one2all signal off")
+	if _, e = os.Stat(filepath.Join(dir, ownerFile)); e != nil && !errors.Is(e, os.ErrNotExist) {
+		return e
+	} else if e == nil {
+		return errors.New("这台电脑已配对，无需重复输入短码。请从手机设备列表连接；查看授权：one2all signal status")
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("请在交互终端运行并确认授权")
@@ -187,6 +233,16 @@ func runSignalPair(args []string) error {
 		if !old.confirm(in, os.Stdout) {
 			return errors.New("已取消切换，原节点和终端未改变")
 		}
+	}
+	if typed {
+		short, e = requestShort(in, os.Stdout)
+		if e != nil {
+			return e
+		}
+	}
+	addr := short.Address
+	if addr == "" {
+		addr = t.Address
 	}
 	key, e := loadHostKey(dir)
 	if e != nil {
@@ -203,25 +259,12 @@ func runSignalPair(args []string) error {
 	startup := false
 	client := online.Client{Hub: addr, Key: key}
 	confirm := func(g online.Grant) bool {
-		fmt.Printf("手机指纹：%s\n电脑指纹：%s\n", g.AdminID(), g.HostID())
-		fmt.Println("核对手机指纹。长期允许这部手机以当前用户身份使用终端、命令和文件。节点在后台运行，监听 TCP 2222（仅已有局域网授权可用）。仅限可信网络，不要公网映射。")
-		fmt.Println("跨网通过 WSS 交换加密信令，使用 Cloudflare STUN，只允许 P2P 直连。撤销跨网授权：one2all signal off。")
-		fmt.Print("输入 yes 同意，其他输入取消：")
-		line, err := in.ReadString('\n')
-		if err != nil || strings.TrimSpace(line) != "yes" {
+		allowed, autostart := confirmGrant(in, os.Stdout, g, typed)
+		if !allowed {
 			return false
 		}
-		if old != nil && old.autostart {
-			startup = true
-		} else {
-			fmt.Print("是否登录后自动启动？输入 yes 开启，直接回车不修改：")
-			line, err = in.ReadString('\n')
-			if err != nil {
-				return false
-			}
-			startup = strings.TrimSpace(line) == "yes"
-		}
-		if shortErr != nil {
+		startup = autostart || (old != nil && old.autostart)
+		if t.Address != "" {
 			fmt.Println("请在手机核对电脑指纹并批准加入。")
 		}
 		return true
@@ -260,7 +303,7 @@ func runSignalPair(args []string) error {
 			return (signalOwner{addr, binding}).write(dir, key, false)
 		})
 	}
-	if shortErr == nil {
+	if short.Address != "" {
 		_, e = client.PairShort(ctx, short, name, confirm, save)
 	} else {
 		_, e = client.Pair(ctx, t, name, confirm, save)
@@ -273,7 +316,7 @@ func runSignalPair(args []string) error {
 			fmt.Fprintln(os.Stderr, "未能开启自启：", err)
 		}
 	}
-	fmt.Println("已完成长期授权，可以关闭窗口。撤销：one2all signal off；停止：one2all stop；关闭自启：one2all autostart off。")
+	fmt.Println("已保存长期授权，手机将尝试直连。可以关闭窗口。撤销：one2all signal off；停止：one2all stop；关闭自启：one2all autostart off。")
 	return nil
 }
 

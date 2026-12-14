@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -279,45 +280,61 @@ type Direct struct {
 	Binding Binding
 }
 
-func (d Direct) Exchange(parent context.Context, hostID, sdp string) (string, error) {
+// PrepareOffer authenticates the route in parallel with candidate gathering.
+// Only the returned function may send an offer; the caller always closes it.
+func (d Direct) PrepareOffer(parent context.Context, hostID string) (func(context.Context, string) (string, error), func(), error) {
 	b := d.Binding
 	g := b.Grant
 	if !b.Valid() || d.Key == nil || g.Admin != public(d.Key.PublicKey()) || hostID != g.HostID() {
-		return "", ErrDenied
+		return nil, nil, ErrDenied
 	}
+	m := newMailbox([]byte(b.Secret), "signal", true)
+	session, err := d.openV3(parent, m, "offer")
+	if err != nil {
+		return nil, nil, err
+	}
+	var used atomic.Bool
+	return func(ctx context.Context, sdp string) (string, error) {
+		if !used.CompareAndSwap(false, true) || !ValidSDP(sdp) {
+			return "", ErrInvalid
+		}
+		reg := Registration{g, session}
+		offer := Signal{ID: Nonce(), Expires: time.Now().Add(SignalLifetime).Unix(), SDP: sdp}
+		sig, err := sign(d.Key, reg.message(offer, nil))
+		offer.Signature = sig
+		if err != nil {
+			return "", err
+		}
+		msg, err := m.seal("offer", offer.ID, offer)
+		if err != nil {
+			return "", err
+		}
+		if err = wsjson.Write(ctx, m.ws, msg); err != nil {
+			return "", err
+		}
+		var reply Envelope
+		var answer Signal
+		if err = wsjson.Read(ctx, m.ws, &reply); err != nil {
+			return "", err
+		}
+		if reply.Step != "answer" || reply.ID != offer.ID || m.unseal(reply, &answer) != nil || !reg.Valid(answer, &offer) {
+			return "", ErrDenied
+		}
+		return answer.SDP, nil
+	}, m.close, nil
+}
+func (d Direct) Exchange(parent context.Context, hostID, sdp string) (string, error) {
 	if !ValidSDP(sdp) {
 		return "", ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(parent, SignalLifetime)
 	defer cancel()
-	m := newMailbox([]byte(b.Secret), "signal", true)
-	session, err := d.openV3(ctx, m, "offer")
-	if err != nil {
-		return "", err
+	exchange, closeOffer, e := d.PrepareOffer(ctx, hostID)
+	if e != nil {
+		return "", e
 	}
-	defer m.close()
-	reg := Registration{g, session}
-	offer := Signal{ID: Nonce(), Expires: time.Now().Add(SignalLifetime).Unix(), SDP: sdp}
-	offer.Signature, err = sign(d.Key, reg.message(offer, nil))
-	if err != nil {
-		return "", err
-	}
-	msg, err := m.seal("offer", offer.ID, offer)
-	if err != nil {
-		return "", err
-	}
-	if err = wsjson.Write(ctx, m.ws, msg); err != nil {
-		return "", err
-	}
-	var reply Envelope
-	var answer Signal
-	if err = wsjson.Read(ctx, m.ws, &reply); err != nil {
-		return "", err
-	}
-	if reply.Step != "answer" || reply.ID != offer.ID || m.unseal(reply, &answer) != nil || !reg.Valid(answer, &offer) {
-		return "", ErrDenied
-	}
-	return answer.SDP, nil
+	defer closeOffer()
+	return exchange(ctx, sdp)
 }
 func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 	b := d.Binding

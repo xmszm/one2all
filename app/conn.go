@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"app/term"
-	"one2all/core/mesh"
 
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
@@ -147,10 +146,7 @@ func (r *room) failed(err error, ended bool) {
 		r.message.Set(fatal.Error())
 	default:
 		r.canRetry = true
-		msg := "连接中断"
-		if errors.Is(err, mesh.ErrUnavailable) {
-			msg = "无法直连，请切回同一局域网"
-		}
+		msg, _ := connectionIssue(err)
 		if !r.app.autoRetry.Peek() {
 			r.message.Set(msg + "，请重试")
 			return

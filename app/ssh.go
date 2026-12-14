@@ -47,7 +47,7 @@ func (n node) addr() string {
 		if !strings.HasPrefix(n.Hub, "https://") {
 			return "旧跨网授权 · 需重新邀请"
 		}
-		return "在线 · " + strings.TrimPrefix(n.Hub, "https://")
+		return "信令 · " + strings.TrimPrefix(n.Hub, "https://")
 	}
 	return net.JoinHostPort(n.Host, strconv.Itoa(n.Port))
 }
@@ -130,9 +130,46 @@ func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Cli
 		if err != nil {
 			return nil, err
 		}
-		return (mesh.Options{STUN: mesh.PublicSTUN}).Dial(ctx, func(ctx context.Context, sdp string) (string, error) { return signal.Exchange(ctx, n.HostKey, sdp) })
+		opts := mesh.Options{STUN: mesh.PublicSTUN}
+		if direct, ok := signal.(online.Direct); ok {
+			return dialV3(ctx, opts, direct, n.HostKey)
+		}
+		return opts.Dial(ctx, func(ctx context.Context, sdp string) (string, error) { return signal.Exchange(ctx, n.HostKey, sdp) })
 	})
 }
+
+// Establish the authenticated WSS route while ICE collects local candidates.
+// A failed gather or cancellation must not leave a pending offer on the Hub.
+func dialV3(parent context.Context, opts mesh.Options, d online.Direct, hostID string) (net.Conn, error) {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	type prepared struct {
+		exchange mesh.Exchange
+		err      error
+	}
+	ready := make(chan prepared, 1)
+	go func() {
+		exchange, finish, err := d.PrepareOffer(ctx, hostID)
+		if err == nil {
+			context.AfterFunc(ctx, finish)
+		}
+		ready <- prepared{exchange, err}
+	}()
+	return opts.Dial(parent, func(wait context.Context, sdp string) (string, error) {
+		select {
+		case <-wait.Done():
+			return "", wait.Err()
+		case result := <-ready:
+			if result.err != nil {
+				return "", result.err
+			}
+			defer cancel() // no signaling socket is needed during ICE checks
+			return result.exchange(wait, sdp)
+		}
+	})
+}
+
+var errSSHHandshake = errors.New("SSH 握手失败")
 
 func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, peer func(context.Context) (net.Conn, error)) (*ssh.Client, string, error) {
 	if n.Hub != "" && (n.HostKey == "" || code != "") {
@@ -203,7 +240,7 @@ func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, pee
 		if authRejected(e) {
 			return nil, "", authFailure(e, "")
 		}
-		err = e
+		err = fmt.Errorf("%w: %w", errSSHHandshake, e)
 	}
 	if ctx.Err() != nil {
 		return nil, "", ctx.Err()

@@ -40,13 +40,7 @@ func icon(path string) *ui.SVG {
 }
 
 func stateLabel(m *monitor) {
-	ui.Badge(func() string {
-		state := m.state.Get()
-		if len([]rune(state)) > 8 {
-			return "连接异常"
-		}
-		return state
-	}).Style(s.Padding(4, 8), s.Background(func() s.Color {
+	ui.Badge(m.state).Style(s.Padding(4, 8), s.Background(func() s.Color {
 		if m.online.Get() {
 			return okBg
 		}

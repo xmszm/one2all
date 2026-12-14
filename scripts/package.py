@@ -4,7 +4,7 @@ import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 import quick_install
 
-quick_revision = '3'
+quick_revision = '4'
 root = Path(__file__).resolve().parents[1]
 config = json.loads((root/'app/mygo.json').read_text(encoding='utf8'))
 version = config['version']

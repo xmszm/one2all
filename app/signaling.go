@@ -23,6 +23,7 @@ type signalDefault struct {
 	Address string
 }
 
+var errMissingBinding = fmt.Errorf("%w：本机配对记录不可用", online.ErrDenied)
 var errStoreBinding = errors.New("手机未能保存授权，请先在电脑上检查 one2all signal status")
 
 const signalPref = "signalDefaultV3"
@@ -93,7 +94,7 @@ func (n node) provider(key ssh.Signer) (online.Exchanger, error) {
 	data, err := mygo.Secrets.Get(bindingName(n.HostKey))
 	var b online.Binding
 	if err != nil || json.Unmarshal(data, &b) != nil || !b.Valid() || b.Grant.HostID() != n.HostKey || key == nil || b.Grant.AdminID() != ssh.FingerprintSHA256(key.PublicKey()) {
-		return nil, online.ErrDenied
+		return nil, errMissingBinding
 	}
 	return online.Direct{Client: client, Binding: b}, nil
 }

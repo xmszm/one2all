@@ -102,11 +102,22 @@ func (srv *server) meshHandler(ctx context.Context, opts mesh.Options) online.An
 		default:
 			return mesh.ErrUnavailable
 		}
+		began := time.Now()
 		conn, err := opts.Answer(setup, offer, send)
 		if err != nil {
 			<-slots
+			if ctx.Err() == nil {
+				stage := "协商"
+				if errors.Is(err, mesh.ErrCandidates) {
+					stage = "本机网络地址收集"
+				} else if errors.Is(err, mesh.ErrConnectivity) {
+					stage = "UDP 直连"
+				}
+				log.Printf("P2P %s失败，耗时 %s", stage, time.Since(began).Round(time.Millisecond))
+			}
 			return err
 		}
+		log.Printf("P2P 已建立，耗时 %s，等待 SSH 认证", time.Since(began).Round(time.Millisecond))
 		go func() {
 			defer func() { <-slots }()
 			stop := context.AfterFunc(ctx, func() { conn.Close() })
