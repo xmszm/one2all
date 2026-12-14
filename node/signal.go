@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -37,8 +35,8 @@ func (o signalOwner) valid(key ssh.Signer) bool {
 }
 
 // Serialize local mutations across separate CLI processes. The lock is held
-// only during the final filesystem operation, never during user input or I/O
-// with the signaling server.
+// only during the final local commit (including a possible node switch),
+// never during user input or I/O with the signaling server.
 func editOwner(dir string, change func() error) error {
 	lock := filepath.Join(dir, ".signal-owner-lock")
 	if err := os.Mkdir(lock, 0700); err != nil {
@@ -176,8 +174,19 @@ func runSignalPair(args []string) error {
 	if _, e = os.Stat(filepath.Join(dir, ownerFile)); !errors.Is(e, os.ErrNotExist) {
 		return errors.New("请先检查 one2all signal status；更换绑定前需在电脑上执行 one2all signal off")
 	}
-	if nodeRunning(2222) && !sharedRunning(2222) {
-		return errors.New("旧节点正在运行。请保存终端工作，用原版本停止节点后再配对，不会自动结束会话")
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return errors.New("请在交互终端运行并确认授权")
+	}
+	in := bufio.NewReader(os.Stdin)
+	old, e := pairingNode(dir, 2222)
+	if e != nil {
+		return e
+	}
+	if old != nil {
+		defer old.close()
+		if !old.confirm(in, os.Stdout) {
+			return errors.New("已取消切换，原节点和终端未改变")
+		}
 	}
 	key, e := loadHostKey(dir)
 	if e != nil {
@@ -187,12 +196,7 @@ func runSignalPair(args []string) error {
 	if e != nil {
 		return e
 	}
-	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) {
-		return errors.New("请在交互终端运行并确认授权")
-	}
 	fmt.Printf("信令服务：%s（仅用于配对和重连，不转发终端数据）\n", addr)
-	in := bufio.NewReader(os.Stdin)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	opts := nodeOptions{listen: ":2222"}
@@ -207,12 +211,16 @@ func runSignalPair(args []string) error {
 		if err != nil || strings.TrimSpace(line) != "yes" {
 			return false
 		}
-		fmt.Print("是否登录后自动启动？输入 yes 开启，直接回车不修改：")
-		line, err = in.ReadString('\n')
-		if err != nil {
-			return false
+		if old != nil && old.autostart {
+			startup = true
+		} else {
+			fmt.Print("是否登录后自动启动？输入 yes 开启，直接回车不修改：")
+			line, err = in.ReadString('\n')
+			if err != nil {
+				return false
+			}
+			startup = strings.TrimSpace(line) == "yes"
 		}
-		startup = strings.TrimSpace(line) == "yes"
 		if shortErr != nil {
 			fmt.Println("请在手机核对电脑指纹并批准加入。")
 		}
@@ -222,16 +230,35 @@ func runSignalPair(args []string) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if _, _, err := ensureNode(opts); err != nil {
-			return err
-		}
-		if !sharedRunning(2222) {
-			return errors.New("运行中的节点不支持常驻信令")
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return (signalOwner{addr, binding}).save(dir, key)
+		return editOwner(dir, func() error {
+			if _, err := os.Stat(filepath.Join(dir, ownerFile)); !errors.Is(err, os.ErrNotExist) {
+				return errors.New("跨网授权已变化，未切换节点")
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if old != nil {
+				if _, err := resolveShell(opts.shell); err != nil {
+					return err
+				}
+				if err := old.stop(); err != nil {
+					return err
+				}
+			}
+			if _, _, err := ensureNode(opts); err != nil {
+				return err
+			}
+			if banner, err := localBanner(2222); err != nil || banner != sharedBanner {
+				return errors.New("新版节点未就绪，请检查 2222 端口及 node.log")
+			}
+			if err := verifyLocalHost(2222, key.PublicKey()); err != nil {
+				return err
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return (signalOwner{addr, binding}).write(dir, key, false)
+		})
 	}
 	if shortErr == nil {
 		_, e = client.PairShort(ctx, short, name, confirm, save)
@@ -248,16 +275,6 @@ func runSignalPair(args []string) error {
 	}
 	fmt.Println("已完成长期授权，可以关闭窗口。撤销：one2all signal off；停止：one2all stop；关闭自启：one2all autostart off。")
 	return nil
-}
-func sharedRunning(port int) bool {
-	c, e := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second)
-	if e != nil {
-		return false
-	}
-	defer c.Close()
-	c.SetReadDeadline(time.Now().Add(time.Second))
-	line, e := bufio.NewReader(io.LimitReader(c, 256)).ReadString('\n')
-	return e == nil && strings.TrimSpace(line) == sharedBanner
 }
 
 // A lost signaling connection must not close working peer connections. Revocation

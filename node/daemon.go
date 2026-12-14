@@ -108,7 +108,6 @@ func killPID(name string) bool {
 		return false
 	}
 	b, err := os.ReadFile(p)
-	os.Remove(p)
 	if err != nil {
 		return false
 	}
@@ -120,7 +119,13 @@ func killPID(name string) bool {
 	if err != nil {
 		return false
 	}
-	return proc.Kill() == nil
+	if proc.Kill() != nil {
+		return false
+	}
+	if current, err := os.ReadFile(p); err == nil && string(current) == string(b) {
+		_ = os.Remove(p)
+	}
+	return true
 }
 
 const (
@@ -188,7 +193,7 @@ func runStop(args []string) error {
 		time.Sleep(200 * time.Millisecond)
 	}
 	if nodeRunning(port) {
-		return errors.New("端口上还有一个针，但不是后台启动的那个：在任务管理器里结束 one2all")
+		return errors.New("端口仍有节点运行，请用启动该节点的原程序执行 stop，避免误停其他会话")
 	}
 	if !stopped {
 		fmt.Println("针没在运行。")

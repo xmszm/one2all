@@ -26,7 +26,7 @@ Render 边缘终止 TLS，平台内部按 `PORT` 转发到 `-render` 模式的 H
 下面命令适用于默认域名的维护者。自建请把 `--domain mqtt.xmszm.top` 替换为自己的域名。可以追加 `--check` 仅验证下载。脚本不会改 DNS、防火墙或现有网站，不覆盖已安装服务。请先审阅 [脚本源码](../scripts/install-hub.sh)，实际下载的是 Release 中填入二进制摘要的文件。
 
 ```sh
-( set -eu; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/xmszm/one2all/releases/download/v0.8.0/install-hub.sh -o "$f"; printf '%s  %s\n' '3f3fdb655872b2f41da16cf4b2b4700bba9e230ba2430c5cdd5a558105ad3439' "$f" | sha256sum -c -; sudo sh "$f" --domain mqtt.xmszm.top --accept-tos )
+( set -eu; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/xmszm/one2all/releases/download/v0.8.1/install-hub.sh -o "$f"; printf '%s  %s\n' '28a871df933cd37e89d4798f63cf037144ffd04c9b7252b37851be16bbe87efb' "$f" | sha256sum -c -; sudo sh "$f" --domain mqtt.xmszm.top --accept-tos )
 ```
 
 已有代理示例（Caddy，替换域名）：
@@ -52,6 +52,6 @@ curl -fsS https://mqtt.xmszm.top/one2all/healthz
 
 - 更换主机但保留域名：在新主机部署相同协议并做好 TLS，切换 DNS；旧登记和未用邀请不迁移。节点重新登记后可用，已建立的直连不经过服务。
 - 更换域名：电脑执行 `one2all signal use https://新域名`，手机保存相同默认地址，再长按对应电脑 → **改用当前信令**。双方保留原 v3 密钥。仅改手机默认服务不会自动迁移任何旧电脑。
-- 重启服务会清空等待中的邀请和在线登记；不会撤销设备授权。卸载时先 `sudo systemctl disable --now one2all-hub`，再按需清理单元文件 `/etc/systemd/system/one2all-hub.service` 及程序 `/usr/local/lib/one2all/v0.8.0/one2all-hub`，运行 `sudo systemctl daemon-reload`。妥善保管证书私钥。
+- 重启服务会清空等待中的邀请和在线登记；不会撤销设备授权。卸载时先 `sudo systemctl disable --now one2all-hub`，再按需清理单元文件 `/etc/systemd/system/one2all-hub.service` 及程序 `/usr/local/lib/one2all/v0.8.1/one2all-hub`，运行 `sudo systemctl daemon-reload`。妥善保管证书私钥。
 
 详见[协议与验收](../docs/mesh-preview.md)和[撤权说明](../SECURITY.md)。
