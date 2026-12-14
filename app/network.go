@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -16,16 +17,15 @@ type networkUI struct {
 	check                   func(context.Context, string) error
 	mode                    *ui.Signal[int]
 	address, admin, message *ui.Signal[string]
-	pending                 *ui.Signal[online.Grant]
+	wake                    chan struct{}
 	busy                    *ui.Signal[bool]
 
-	answer     chan bool
 	cancel     context.CancelFunc
 	generation int
 }
 
 func newNetworkUI() *networkUI {
-	return &networkUI{preferred: ui.NewSignal(signalDefault{}), check: checkSignal, mode: ui.NewSignal(0), address: ui.NewSignal(""), admin: ui.NewSignal(""), message: ui.NewSignal(""), pending: ui.NewSignal(online.Grant{}), busy: ui.NewSignal(false)}
+	return &networkUI{preferred: ui.NewSignal(signalDefault{}), check: checkSignal, mode: ui.NewSignal(0), address: ui.NewSignal(""), admin: ui.NewSignal(""), message: ui.NewSignal(""), busy: ui.NewSignal(false)}
 }
 func (n *networkUI) cancelPending() {
 	n.generation++
@@ -33,7 +33,7 @@ func (n *networkUI) cancelPending() {
 		n.cancel()
 		n.cancel = nil
 	}
-	n.answer = nil
+	n.wake = nil
 }
 func (a *app) switchNetwork(mode int) {
 	n := a.network
@@ -47,7 +47,7 @@ func (a *app) switchNetwork(mode int) {
 	a.copied.Set(-1)
 	n.busy.Set(false)
 	n.message.Set("")
-	n.pending.Set(online.Grant{})
+
 	if mode == 0 {
 		a.startLink()
 		return
@@ -82,13 +82,13 @@ func (a *app) inviteOnline() {
 	}
 	n.cancelPending()
 	gen := n.generation
-	ctx, cancel := context.WithTimeout(context.Background(), online.Lifetime+15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), online.ShortLifetime+80*time.Second)
 	n.cancel = cancel
 	n.busy.Set(true)
 	n.message.Set("正在连接信令服务…")
 	a.linkCmd.Set("")
 	a.ctx.After(6*time.Second, func() {
-		if n.generation == gen && n.busy.Peek() && a.linkCmd.Peek() == "" && n.pending.Peek().Host == "" && n.message.Peek() == "正在连接信令服务…" {
+		if n.generation == gen && n.busy.Peek() && a.linkCmd.Peek() == "" && n.message.Peek() == "正在连接信令服务…" {
 			n.message.Set("仍在连接，服务可能正在唤醒。首次启动可能需要约一分钟。")
 		}
 	})
@@ -103,32 +103,10 @@ func (a *app) inviteOnline() {
 		})
 	}
 	stage := stageConnect
-	ready := func(cmd string) {
-		stage = stageIssued
-		post(func() {
-			n.message.Set("在电脑执行命令并核对指纹。保持此页打开，邀请最多 10 分钟有效。")
-			a.linkCmd.Set(cmd)
-		})
-	}
-	approve := func(wait context.Context, g online.Grant) bool {
-		stage = stageReview
-		answer := make(chan bool, 1)
-		post(func() {
-			a.linkCmd.Set("")
-			n.pending.Set(g)
-			n.answer = answer
-			n.message.Set("请核对电脑指纹。批准后长期允许访问终端和文件。可在电脑上用 one2all signal off 撤销。")
-		})
-		select {
-		case <-wait.Done():
-			return false
-		case decision := <-answer:
-			if decision {
-				stage = stageApproved
-			}
-			return decision
-		}
-	}
+	wake := make(chan struct{}, 1)
+	n.wake = wake
+	var until string
+	waiting := func() { n.message.Set("请在电脑上核对手机指纹并授权。短码有效至 " + until + "。") }
 	go func() {
 		defer cancel()
 		var grant online.Grant
@@ -139,17 +117,42 @@ func (a *app) inviteOnline() {
 		if err == nil {
 			var binding online.Binding
 			client := online.Client{Hub: addr, Key: key}
-			// Limit total time to create a ticket, without shortening its lifetime
-			// once it is displayed. The callback and the timer race only on cancellation.
+			// Bound cold-start time separately; the invitation keeps its original deadline.
 			connectTimer := time.AfterFunc(80*time.Second, cancel)
 			defer connectTimer.Stop()
 			err = withWakeRetry(ctx, func() error {
 				var e error
-				binding, e = client.InviteV3(ctx, func(cmd string) {
-					if connectTimer.Stop() {
-						ready(cmd)
-					}
-				}, approve)
+				binding, e = client.InviteShort(ctx, online.InviteEvents{
+					Wake: wake,
+					Ready: func(code online.ShortCode, expires time.Time) {
+						if !connectTimer.Stop() {
+							return
+						}
+						stage = stageIssued
+						post(func() {
+							until = expires.Local().Format("15:04:05")
+							a.linkCmd.Set("one2all pair " + code.Token())
+							waiting()
+						})
+					},
+					Restoring: func(retry bool) {
+						post(func() {
+							if retry {
+								n.message.Set("正在恢复原邀请，无需重新复制。请稍候…")
+							} else {
+								waiting()
+							}
+						})
+					},
+					Claimed: func() {
+						stage = stageReview
+						post(func() {
+							a.linkCmd.Set("")
+							n.message.Set("正在配对。请在电脑上核对下方手机指纹并确认授权。")
+						})
+					},
+					Approved: func() { stage = stageApproved; post(func() { n.message.Set("正在等待电脑保存授权…") }) },
+				})
 				return e
 			}, func() bool { return stage == stageConnect }, func() { post(func() { n.message.Set("信令服务可能正在启动，正在重试…") }) })
 			if stage == stageConnect && ctx.Err() != nil {
@@ -165,7 +168,7 @@ func (a *app) inviteOnline() {
 		post(func() {
 			n.cancelPending()
 			n.busy.Set(false)
-			n.pending.Set(online.Grant{})
+
 			n.message.Set("")
 			a.linkCmd.Set("")
 			if err != nil {
@@ -179,29 +182,19 @@ func (a *app) inviteOnline() {
 		})
 	}()
 }
-func (a *app) decideOnline(allow bool) {
-	n := a.network
-	if n.answer == nil {
-		return
+func (n *networkUI) resume() {
+	if n.wake != nil {
+		select {
+		case n.wake <- struct{}{}:
+		default:
+		}
 	}
-	n.answer <- allow
-	n.answer = nil
-	n.pending.Set(online.Grant{})
-	if allow {
-		n.message.Set("等待电脑确认…")
-		return
-	}
-	// Let the bounded denial write finish, ignoring its stale callbacks.
-	n.generation++
-	n.cancel = nil
-	n.busy.Set(false)
-	n.message.Set("已拒绝，本次邀请已失效。")
 }
 func (a *app) onlineForm() {
 	n := a.network
 	ui.Show(func() bool { return !n.busy.Get() }, func() {
 		ui.Text("一次配对，无需账号").Style(sectionTitle)
-		ui.Text("在电脑上执行邀请命令，核对双方指纹后长期授权。电脑可在后台运行，终端与文件只走直连，不中继。").Style(secondary)
+		ui.Text("短码仅供自己使用。在电脑上核对手机指纹并授权，手机将自动添加电脑。终端与文件只走直连，不中继。").Style(secondary)
 		ui.Text(func() string { return "信令：" + n.address.Get() + " · Cloudflare STUN" }).Style(secondary, s.BreakAll(true))
 		ui.PrimaryButton("生成在线邀请").Style(action).Disabled(func() bool { return n.admin.Get() == "" }).OnClick(a.inviteOnline)
 	})
@@ -210,21 +203,15 @@ func (a *app) onlineForm() {
 		ui.Button("打开信令设置").Style(s.Height(48), s.Width(s.Fill)).OnClick(func() { a.adding.Set(false); a.router.Push("/signaling") })
 	})
 	ui.Show(func() bool { return n.message.Get() != "" }, func() { ui.Text(n.message).Style(secondary) })
-	ui.Show(func() bool { return n.pending.Get().Host != "" }, func() {
-		ui.Text(func() string { return n.pending.Get().Name }).Style(sectionTitle, s.BreakAll(true))
-		ui.Text(func() string { return n.pending.Get().HostID() }).Style(s.Font("monospace"), s.FontSize(14), s.BreakAll(true))
-		ui.Row().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
-			ui.Button("拒绝").Style(s.Height(48), s.Grow(1)).OnClick(func() { a.decideOnline(false) })
-			ui.PrimaryButton("批准加入").Style(s.Height(48), s.Grow(1)).OnClick(func() { a.decideOnline(true) })
+	ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
+		ui.Show(func() bool { return n.address.Get() == online.DefaultHub }, func() {
+			ui.Text(func() string { return strings.TrimPrefix(a.linkCmd.Get(), "one2all pair ") }).Style(s.Font("monospace"), s.FontSize(28), s.FontWeight(s.Semibold))
 		})
-	}, func() {
-		ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
-			a.commandActions()
-			ui.Text("邀请仅限一次，请勿转发。关闭面板即取消等待。").Style(secondary)
-		})
-		ui.Show(func() bool { return n.admin.Get() != "" && a.linkCmd.Get() != "" }, func() {
-			ui.Text("本机指纹").Style(sectionTitle)
-			ui.Text(n.admin).Style(s.Font("monospace"), s.FontSize(14), s.BreakAll(true))
-		})
+		a.commandActions()
+		ui.Text("可切换应用。勿转发，关闭面板即取消。").Style(secondary)
+	})
+	ui.Show(func() bool { return n.admin.Get() != "" && n.busy.Get() }, func() {
+		ui.Text("手机指纹").Style(sectionTitle)
+		ui.Text(n.admin).Style(s.Font("monospace"), s.FontSize(14), s.BreakAll(true))
 	})
 }

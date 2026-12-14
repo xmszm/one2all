@@ -36,7 +36,7 @@ func backoff(n int) time.Duration {
 
 // keepalive 定时探一下连接：探不通（换了网络、电脑睡眠）就关掉它，
 // 会话随之结束，页面就去重连。不探的话，死掉的连接要很久才发现。
-func keepalive(c *ssh.Client, stop <-chan struct{}) {
+func keepalive(c *ssh.Client, stop, probe <-chan struct{}) {
 	t := time.NewTicker(keepaliveEvery)
 	defer t.Stop()
 	for {
@@ -44,6 +44,7 @@ func keepalive(c *ssh.Client, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
+		case <-probe:
 		}
 		res := make(chan error, 1)
 		go func() {
@@ -175,6 +176,11 @@ func (r *room) connect(code string) {
 		r.timer.Stop()
 		r.timer = nil
 	}
+	if r.app.offline && r.device.Host == "" && code == "" {
+		r.canRetry = true
+		r.message.Set("等待网络恢复…")
+		return
+	}
 	if r.cancel != nil {
 		r.cancel()
 	}
@@ -232,4 +238,40 @@ func (r *room) connect(code string) {
 		ended := <-exited
 		post(func() { r.failed(nil, ended) })
 	}()
+}
+
+// Foreground and network changes probe shared connections without tearing
+// down healthy sessions. Explicit exits, rejected keys and detached rooms stay put.
+func (a *app) resumeConnections() {
+	a.network.resume()
+	if !a.live {
+		return
+	}
+	connections.probeAll()
+	if a.autoRetry.Peek() {
+		for _, r := range a.rooms.Peek() {
+			r.retryChanged(true)
+		}
+	}
+}
+func (a *app) networkChanged(online bool) {
+	a.offline = !online
+	for _, n := range a.nodes.Peek() {
+		if !online && n.Host == "" {
+			if m := a.monitors[n.id()]; m != nil && !m.online.Peek() {
+				m.stop()
+				m.fail("等待网络恢复…")
+			}
+			continue
+		}
+		if online {
+			if m := a.monitors[n.id()]; m != nil && !m.online.Peek() {
+				m.stop()
+			}
+			a.monitorFor(n)
+		}
+	}
+	if online {
+		a.resumeConnections()
+	}
 }

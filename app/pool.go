@@ -16,6 +16,7 @@ type poolKey struct {
 }
 type sharedConn struct {
 	ready  chan struct{}
+	probe  chan struct{}
 	cancel context.CancelFunc
 	refs   int
 	client *ssh.Client
@@ -40,7 +41,7 @@ func (p *clientPool) acquire(ctx context.Context, n node, code string, key ssh.S
 			return nil, "", nil, e
 		}
 		done := make(chan struct{})
-		go keepalive(c, done)
+		go keepalive(c, done, nil)
 		return c, fp, func() { close(done); c.Close() }, nil
 	}
 	k := poolKey{ssh.FingerprintSHA256(key.PublicKey()), n.HostKey, n.addr(), n.Hub, n.P2P, n.V3}
@@ -51,7 +52,7 @@ func (p *clientPool) acquire(ctx context.Context, n node, code string, key ssh.S
 	s := p.entries[k]
 	if s == nil {
 		life, cancel := context.WithCancel(context.Background())
-		s = &sharedConn{ready: make(chan struct{}), cancel: cancel}
+		s = &sharedConn{ready: make(chan struct{}), cancel: cancel, probe: make(chan struct{}, 1)}
 		p.entries[k] = s
 		go p.open(life, k, s, n, key)
 	}
@@ -98,7 +99,7 @@ func (p *clientPool) open(life context.Context, k poolKey, s *sharedConn, n node
 	}
 	stop := context.AfterFunc(life, func() { s.client.Close() })
 	defer stop()
-	go keepalive(s.client, life.Done())
+	go keepalive(s.client, life.Done(), s.probe)
 	s.client.Wait()
 }
 func sessionWithContext(ctx context.Context, c *ssh.Client) (*ssh.Session, func(), error) {
@@ -132,4 +133,15 @@ func sessionWithContext(ctx context.Context, c *ssh.Client) (*ssh.Session, func(
 	done := sync.OnceFunc(func() { sess.Close() })
 	stop := context.AfterFunc(ctx, done)
 	return sess, func() { stop(); done() }, nil
+}
+
+func (p *clientPool) probeAll() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range p.entries {
+		select {
+		case s.probe <- struct{}{}:
+		default:
+		}
+	}
 }

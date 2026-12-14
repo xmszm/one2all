@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"golang.org/x/time/rate"
 	"one2all/core/online"
+	"one2all/core/version"
 )
 
 // Public, no user directory. Every lookup proves possession of the appropriate
@@ -48,6 +49,7 @@ func statusV3(ctx context.Context, ws *websocket.Conn, status string) error {
 func (h *rendezvous) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/one2all/healthz" && r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-One2all-Version", version.Tag)
 		w.Write([]byte("one2all-signal-v3\n"))
 		return
 	}

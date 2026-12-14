@@ -17,6 +17,7 @@ case ${1-} in
     o2a2:*) set -- link "$1" ;;
     o2n2:*) set -- join "$1" ;;
     help) set -- help ;;
+    ??????|??????.*) set -- pair "$1" ;;
     *) set -- pair "o2p3:${1:?Missing invitation}" ;;
 esac
 '''
@@ -28,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 if (!$Token) { throw 'Missing invitation' }
 if ($Token -clike 'o2a2:*') { $Mode = 'link' }
 elseif ($Token -clike 'o2n2:*') { $Mode = 'join' }
+elseif ($Token -cmatch '^[A-Z2-9]{6}([.]|$)') { $Mode = 'pair' }
 elseif ($Token -ceq 'help') { $Mode = 'help'; $Token = '' }
 else { $Mode = 'pair'; $Token = 'o2p3:' + $Token }
 & {

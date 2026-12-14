@@ -20,7 +20,14 @@ func installCommand(command string, platform int) string {
 	if strings.HasPrefix(command, "one2all pair ") {
 		t, err := online.ParseTicket(strings.TrimPrefix(command, "one2all pair "))
 		if err != nil || t.Command() != command {
-			return ""
+			text := strings.TrimPrefix(command, "one2all pair ")
+			if short, e := online.ParseShort(text); e == nil && short.Token() == text {
+				if platform == 2 {
+					return "one2all " + text
+				}
+			} else {
+				return ""
+			}
 		}
 	} else if !invitationArgs.MatchString(command) {
 		return ""
@@ -43,15 +50,13 @@ func quickInstall(command string, platform int) string {
 	if installCommand(command, 2) == "" {
 		return ""
 	}
-	// The wrapper restores the fixed v3 prefix; keep the full 128-bit secret
-	// and optional custom endpoint. LAN and legacy tokens retain their prefix.
 	_, token, _ := strings.Cut(strings.TrimPrefix(command, "one2all "), " ")
 	token = strings.TrimPrefix(token, "o2p3:")
 	switch platform {
 	case 0:
-		// PowerShell only. The response yields a script block. Bind the token as
-		// a literal argument (including leading '-') outside the script source.
-		return `irm ` + quickBase + `w.txt|%{& (iex $_) '` + token + `'}`
+		// No $ expansion in the calling shell. Both CMD and PowerShell run
+		// the same child command; the token is a separate literal argument.
+		return `powershell -c "&(iex(irm ` + quickBase + `w.txt)) '` + token + `'"`
 	case 1:
 		// The wrapper parses as a single subshell and reopens /dev/tty for
 		// consent. Never pass the invitation to curl or in the request URL.

@@ -62,11 +62,13 @@ func signalError(err error, stage inviteStage) string {
 	case errors.Is(err, online.ErrPeerSave):
 		return "电脑未能保存授权，请查看电脑终端的报错。"
 	case errors.Is(err, online.ErrDenied):
-		return "授权已取消或身份校验失败，请核对双方指纹。"
+		return "授权已取消或短码验证失败，请重新生成邀请。"
 	case stage == stageApproved:
 		return "未收到电脑的最终确认。先在电脑上执行 one2all signal status 检查授权。"
 	case errors.Is(err, online.ErrInvalid):
 		return "邀请或信令响应无效，请重新生成邀请。"
+	case stage == stageReview:
+		return "配对过程中连接中断，请重新生成短码并检查电脑提示。"
 	case stage != stageConnect:
 		return "配对连接已断开，刚才的命令已失效。请重新生成并复制，保持手机在此页，检查电脑端提示。"
 	case errors.Is(err, online.ErrBusy):

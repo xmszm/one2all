@@ -61,25 +61,20 @@ func TestOnlineSheet(t *testing.T) {
 	}
 	a.linkErr.Set("")
 	n.busy.Set(true)
-	a.linkCmd.Set("one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA")
+	n.address.Set(online.DefaultHub)
+	n.wake = make(chan struct{}, 1)
+	a.linkCmd.Set("one2all pair K7M4D9")
 	tt.Advance(time.Second)
 	press(t, tt, "复制短命令")
-	if len(tt.Clipboard()) != 40 || tt.Clipboard() != "one2all pair o2p3:ABCDEFGHIJKLMNOPQRSTUA" || !tt.HasText("再次复制短命令") || tt.HasText("再次复制安装命令") {
+	if tt.Clipboard() != "one2all K7M4D9" || !tt.HasText("再次复制短命令") || !tt.HasText("K7M4D9") {
 		t.Fatal("wrong clipboard")
 	}
-	a.linkCmd.Set("")
-	n.pending.Set(online.Grant{Host: "fake", Name: "测试电脑"})
-	answer := make(chan bool, 1)
-	n.answer = answer
+	tt.SetWindowActive(false)
+	tt.Frame()
+	tt.SetWindowActive(true)
 	tt.Advance(time.Second)
-	press(t, tt, "拒绝")
-	select {
-	case b := <-answer:
-		if b {
-			t.Fatal("approved")
-		}
-	default:
-		t.Fatal("decision not delivered")
+	if len(n.wake) != 1 || !a.adding.Peek() || a.linkCmd.Peek() != "one2all pair K7M4D9" || tt.Clipboard() != "one2all K7M4D9" || a.linkErr.Peek() != "" {
+		t.Fatal("lost invitation on foreground")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

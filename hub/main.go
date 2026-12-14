@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/base64"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"one2all/core/version"
 	"os"
 	"strings"
 	"sync"
@@ -40,6 +42,10 @@ func newHub(owner string) *hub {
 	return &hub{owner: owner, pending: map[string]*ticket{}, hosts: map[string]*desktop{}, slots: make(chan struct{}, 160)}
 }
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "version" || os.Args[1] == "--version" || os.Args[1] == "-version") {
+		fmt.Println("one2all-hub", version.Tag)
+		return
+	}
 	render := flag.Bool("render", false, "仅 Render Web Service：由平台终止 TLS，运行 Signal v3")
 	listen := flag.String("listen", "127.0.0.1:8787", "监听地址（默认仅本机，反向代理须支持 WebSocket）")
 	owner := flag.String("admin", "", "仅旧版 v2 私有 Hub 使用管理员指纹；默认运行免账号 v3")

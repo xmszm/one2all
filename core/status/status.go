@@ -24,6 +24,7 @@ type Session struct {
 // Status 是一次采样。NetRx/NetTx 是开机以来收发的总字节数，
 // 手机用相邻两次采样算出速率。
 type Status struct {
+	Version    string    `json:"version,omitempty"`
 	Hostname   string    `json:"hostname"`
 	OS         string    `json:"os"`
 	Platform   string    `json:"platform"`

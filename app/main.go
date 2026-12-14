@@ -32,6 +32,7 @@ type app struct {
 	monitors       map[string]*monitor
 	live           bool
 	monitorsPaused bool
+	offline        bool
 
 	router             *ui.Router
 	tab, appearance    *ui.Signal[int]
@@ -95,7 +96,13 @@ var (
 func (a *app) view() {
 	a.ctx = ui.Current()
 	a.setupPreferences()
+	ui.Watch(a.ctx.WindowActive().Get, func(active, _ bool) {
+		if active {
+			a.resumeConnections()
+		}
+	})
 	if a.live {
+		ui.OnCleanup(mygo.Network.OnChanged(func(state mygo.NetworkStatus) { a.ctx.Post(func() { a.networkChanged(state.Online) }) }))
 		ui.Watch(a.ctx.WindowActive().Get, func(active, _ bool) {
 			a.monitorsPaused = !active
 			if active {

@@ -127,7 +127,7 @@ func (a *app) commandActions() {
 	segmented(a.platform, "电脑环境", "Windows", "Mac / Linux")
 	ui.Text(func() string {
 		if a.platform.Get() == 0 {
-			return "在 PowerShell 粘贴 irm 命令。用 CMD 请选择双重校验。"
+			return "在 CMD 或 PowerShell 中粘贴，无需预装 one2all。"
 		}
 		return "在终端粘贴 curl 命令，无需预装 one2all。"
 	}).Style(secondary)
@@ -137,7 +137,7 @@ func (a *app) commandActions() {
 		}
 		return "复制一键安装并配对"
 	}).Style(action).OnClick(func() { a.copyFor(copyQuick) })
-	ui.Text("一键命令会运行 GitHub Pages 上的脚本并校验电脑端。要先校验脚本，请选双重校验。").Style(secondary)
+	ui.Text("一键命令运行 GitHub Pages 脚本并校验电脑端。双重校验还会先核对脚本。").Style(secondary)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Button(func() string {
 			if a.copied.Get() == copyPinned {
@@ -155,10 +155,10 @@ func (a *app) commandActions() {
 	ui.Text("短命令只适用于已经能运行 one2all 的电脑。").Style(secondary)
 }
 
-// 邀请只进入剪贴板，页面显示用于核对的手机公钥指纹。
+// 仅显示内置信令的短码和核对用指纹，完整命令只进入剪贴板。
 func (a *app) addForm() {
 	ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(14, 20, 24, 20), s.Gap(16)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(14, 20, 24, 20), s.Gap(12)).Children(func() {
 			ui.Row().Children(func() {
 				ui.Text("添加电脑").Style(title, s.Grow(1))
 				ui.ButtonBase().Style(s.Height(44), s.Padding(0, 8), s.TextColor(brand)).OnClick(func() { a.adding.Set(false) }).Children(func() { ui.Text("取消") })

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"one2all/core/version"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -301,6 +302,9 @@ func (srv *server) execReq(ch ssh.Channel, command string, pt *ptyReq, env []str
 
 func (srv *server) internal(ch ssh.Channel, name string, args []string, pt *ptyReq, env []string, winch <-chan winSize) int {
 	switch name {
+	case "version":
+		fmt.Fprintln(ch, "one2all", version.Tag)
+		return 0
 	case "status":
 		st := collect(srv.probe.cpuPercent())
 		st.Sessions = srv.sess.list()

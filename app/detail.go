@@ -91,6 +91,7 @@ func detailHeader(m *monitor) {
 			}).Style(secondary, s.BreakAll(true))
 		})
 		ui.Show(func() bool { return m.status.Get() != nil }, func() {
+			ui.Show(func() bool { st := m.status.Get(); return st != nil && st.Version != "" }, func() { infoRow("电脑端版本", m.text(func(st *status.Status) string { return st.Version })) })
 			infoRow("主机名", m.text(func(st *status.Status) string { return st.Hostname }))
 			infoRow("系统", m.text(func(st *status.Status) string {
 				if st.Platform != "" {

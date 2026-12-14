@@ -18,25 +18,25 @@ Keep device selection and the growing `ui.TextArea` above the bottom bar. Use `u
 Model configuration uses a searchable `mobile.Sheet` with a virtualized `ui.List`, retaining manual ID entry if discovery is unavailable. Keep the usage line compact and open the full breakdown on tap. Use the native `ui.Meter` only when the last input and a model limit are known.
 
 ## Connection setup
-Reuse `mobile.Sheet` with `ui.Segmented` for LAN or account-free Signal v3, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and the two approval choices, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and never render the online bearer invitation in the sheet. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
+Reuse `mobile.Sheet` with `ui.Segmented` for LAN or account-free Signal v3, `ui.TextInput` for the HTTPS origin, `ui.Button` / `ui.PrimaryButton` for copying and cancellation, and `ui.Show` for progress and errors. Standard MyGo controls cover each interaction; `Row`/`Column` provide structure only. Keep the complete fingerprint readable and display the six-character code only for the built-in service. Distinguish the monitoring route from the route pinned to each connected terminal. See `hub/README.md` for the separate session lifetimes.
 
-The second native `ui.Segmented` selects Windows or macOS/Linux. A separate native button copies just the CLI arguments with the executable name for a preinstalled node. Reuse the standard clipboard action and show only the fingerprint, not the invitation. README images are generated with MyGo `ui.NewTester` and synthetic fixtures, not personal device captures.
+The second native `ui.Segmented` selects Windows or macOS/Linux. A separate native button copies just the CLI arguments with the executable name for a preinstalled node. Reuse the standard clipboard action and never show the full installer command. README images are generated with MyGo `ui.NewTester` and synthetic fixtures, not personal device captures.
 
 ## D2 identity
 Use the approved folded A in `app/brand/light.svg` (black on light) and `app/brand/dark.svg` (white on dark). The reversed mark uses wider eyes and a more open counter, not an automatic filter. Both are original vector paths. `ui.Image` binds the settings mark to `Context.Theme().Dark`, independent of Android launcher's system night mode. `scripts/icons.py` renders the launcher assets from these sources. Keep the D2 silhouette in the 66dp adaptive safe circle.
 
 ## Cross-network pairing
 
-The phone uses the existing sheet, native buttons, text and conditional branches for one-time approval. Default to cross-network pairing, no address or account fields. The route and measured SSH round-trip remain visible after connection. Separate phone fingerprints own separate sessions.
+The phone uses the existing sheet, native buttons, text and conditional branches for one-time pairing, with explicit authorization on the computer. Default to cross-network pairing, no address or account fields. The route and measured SSH round-trip remain visible after connection. Separate phone fingerprints own separate sessions.
 
 ## P2P preview
 The cross-network sheet states the P2P-only policy and STUN disclosure in native `ui.Text`. There is no relay switch. Keep the existing route fields on the monitor and terminal. A v1 record is not consent to v2 signaling. Both LAN and P2P installers pin the matching release.
 
 ## Version updates
-Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.Spinner` while checking. Keep the action at the bottom. Render the embedded changelog even offline. The app only reads release metadata. A user tap can open a GitHub release page in the browser; no in-app APK downloads or installer permissions.
+Use a settings row with the existing brand mark, the native router for the update page, `mobile.ListRow` / `mobile.Switch` for opt-in checks and preview selection, and `ui.Spinner` while checking. Keep the action at the bottom. Show only the available newer release notes. Use ui.ProgressBar, cancel, explicit download and install actions; a verified package goes to the Android system installer, never a browser or silent install.
 
 ## Signaling preferences
 Use mobile.ListRow and the existing router for signaling settings. Segmented selects built-in or custom. Only custom requires an HTTPS TextInput and a connection check. An AlertDialog confirms applying the current preference to one v3 device; changing the default alone does not migrate devices. No new plugin, custom input or drawing is needed.
 
 ## Invitation and diagnostics
-The standard primary button copies the one-line first installer for the selected platform. The native text under the segmented control names PowerShell (`irm`) or macOS/Linux (`curl`); direct CMD users to the double-check action. Two native secondary buttons offer an extra script digest check or an installed-only short command; explain these trust and installation requirements before copying. Each copy action has independent feedback. The built-in signal test uses the real WSS challenge and displays elapsed time without saving a preference. Native buttons, text and Show cover diagnostics without adding a modal or exposing the invitation.
+The standard primary button copies the one-line first installer for the selected platform. The native text under the segmented control names CMD / PowerShell or macOS/Linux (`curl`). Two native secondary buttons offer an extra script digest check or an installed-only short command; explain these trust and installation requirements before copying. Each copy action has independent feedback. The built-in signal test uses the real WSS challenge and displays elapsed time without saving a preference. Native buttons, text and Show cover diagnostics without adding a modal or exposing the full command.

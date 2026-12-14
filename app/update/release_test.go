@@ -1,15 +1,23 @@
 package update
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
+func testRelease(tag string, b []byte) Release {
+	return Release{Tag: tag, Size: int64(len(b)), Digest: fmt.Sprintf("%x", sha256.Sum256(b))}
+}
 func TestChooseRelease(t *testing.T) {
 	asset := func(tag string, preview, draft bool, digest string) map[string]any {
 		return map[string]any{"tag_name": tag, "prerelease": preview, "draft": draft, "body": "说明", "assets": []any{map[string]any{"name": Release{Tag: tag}.filename(), "digest": digest, "size": 1400, "state": "uploaded", "browser_download_url": "https://other.invalid/pkg"}}}
@@ -22,7 +30,7 @@ func TestChooseRelease(t *testing.T) {
 		want    string
 	}{{"v0.5.0", true, "v0.10.0"}, {"v0.5.0", false, "v0.6.1"}, {"v0.10.0", true, ""}, {"v1.0.0", false, ""}} {
 		r, e := selectRelease(raw, tc.from, tc.preview)
-		if e != nil || r.Tag != tc.want || (tc.want != "" && r.Page() != Releases+"/tag/"+tc.want) || (tc.want == "" && r.Page() != "") {
+		if e != nil || r.Tag != tc.want || (tc.want != "" && r.url() != Releases+"/download/"+tc.want+"/"+r.filename()) || (tc.want == "" && r.url() != "") {
 			t.Fatal(r, e)
 		}
 	}
@@ -61,7 +69,7 @@ func TestCheckCannotFollowAPKRedirect(t *testing.T) {
 	if _, e := Check(context.Background(), "v0.5.1", true); e == nil || calls != 2 {
 		t.Fatal("unexpected redirect", calls, e)
 	}
-	if (Release{Tag: "v1.0.0/../../demo"}).Page() != "" {
+	if (Release{Tag: "v1.0.0/../../demo"}).url() != "" {
 		t.Fatal("invalid release page")
 	}
 }
@@ -86,5 +94,67 @@ func TestAPIQuotaFallback(t *testing.T) {
 	r, err := Check(context.Background(), "v0.5.0", true)
 	if err != nil || r.Tag != "v1.0.0" || calls != 2 {
 		t.Fatal(r, err, calls)
+	}
+}
+func TestSaveVerifiedOnly(t *testing.T) {
+	data := bytes.Repeat([]byte("demo"), 200000)
+	r := testRelease("v0.5.2", data)
+	ctx := context.Background()
+	for _, body := range [][]byte{data[:10], append(bytes.Clone(data), 1), bytes.Repeat([]byte("x"), len(data))} {
+		dir := t.TempDir()
+		if _, e := save(ctx, r, dir, bytes.NewReader(body), func(float64) {}); !errors.Is(e, ErrIntegrity) {
+			t.Fatal(e)
+		}
+		if files, _ := os.ReadDir(dir); len(files) != 0 {
+			t.Fatal("unverified file retained")
+		}
+	}
+	dir := t.TempDir()
+	cancelled, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if _, err := save(cancelled, r, dir, bytes.NewReader(data), func(float64) { cancel() }); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	last := float64(0)
+	path, err := save(ctx, r, dir, bytes.NewReader(data), func(f float64) {
+		if f <= last || f > 1 {
+			t.Fatal(f)
+		}
+		last = f
+	})
+	if err != nil || last != 1 || filepath.Ext(path) != ".apk" {
+		t.Fatal(path, err, last)
+	}
+	got, _ := os.ReadFile(path)
+	if !bytes.Equal(got, data) {
+		t.Fatal("wrong data")
+	}
+}
+
+func TestRedirectPolicy(t *testing.T) {
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	b := []byte("package")
+	r := testRelease("v1.2.3", b)
+	for _, dest := range []string{"https://release-assets.githubusercontent.com/demo", "http://release-assets.githubusercontent.com/demo", "https://github.com.other.invalid/demo", "https://localhost/demo"} {
+		calls := 0
+		http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
+			calls++
+			if calls == 1 {
+				if req.URL.String() != r.url() {
+					t.Fatal(req.URL)
+				}
+				return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{dest}}, Body: http.NoBody}, nil
+			}
+			return &http.Response{StatusCode: 200, ContentLength: int64(len(b)), Body: io.NopCloser(bytes.NewReader(b))}, nil
+		})
+		_, err := Download(context.Background(), r, t.TempDir(), func(float64) {})
+		if strings.HasPrefix(dest, "https://release-assets.") {
+			if err != nil || calls != 2 {
+				t.Fatal(err, calls)
+			}
+		} else if err == nil || calls != 1 {
+			t.Fatal("unexpected redirect", dest)
+		}
 	}
 }

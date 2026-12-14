@@ -162,7 +162,11 @@ func runSignalPair(args []string) error {
 		return errors.New("用法: one2all pair <手机邀请>")
 	}
 	t, e := online.ParseTicket(args[0])
-	if e != nil {
+	short, shortErr := online.ParseShort(args[0])
+	addr := t.Address
+	if shortErr == nil {
+		addr = short.Address
+	} else if e != nil {
 		return e
 	}
 	dir, e := configDir()
@@ -187,13 +191,14 @@ func runSignalPair(args []string) error {
 	if !term.IsTerminal(fd) {
 		return errors.New("请在交互终端运行并确认授权")
 	}
-	fmt.Printf("信令服务：%s（仅用于配对和重连，不转发终端数据）\n", t.Address)
+	fmt.Printf("信令服务：%s（仅用于配对和重连，不转发终端数据）\n", addr)
 	in := bufio.NewReader(os.Stdin)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	opts := nodeOptions{listen: ":2222"}
 	startup := false
-	_, e = (online.Client{Hub: t.Address, Key: key}).Pair(ctx, t, name, func(g online.Grant) bool {
+	client := online.Client{Hub: addr, Key: key}
+	confirm := func(g online.Grant) bool {
 		fmt.Printf("手机指纹：%s\n电脑指纹：%s\n", g.AdminID(), g.HostID())
 		fmt.Println("核对手机指纹。长期允许这部手机以当前用户身份使用终端、命令和文件。节点在后台运行，监听 TCP 2222（仅已有局域网授权可用）。仅限可信网络，不要公网映射。")
 		fmt.Println("跨网通过 WSS 交换加密信令，使用 Cloudflare STUN，只允许 P2P 直连。撤销跨网授权：one2all signal off。")
@@ -208,9 +213,12 @@ func runSignalPair(args []string) error {
 			return false
 		}
 		startup = strings.TrimSpace(line) == "yes"
-		fmt.Println("请在手机核对电脑指纹并批准加入。")
+		if shortErr != nil {
+			fmt.Println("请在手机核对电脑指纹并批准加入。")
+		}
 		return true
-	}, func(binding online.Binding) error {
+	}
+	save := func(binding online.Binding) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -223,8 +231,13 @@ func runSignalPair(args []string) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return (signalOwner{t.Address, binding}).save(dir, key)
-	})
+		return (signalOwner{addr, binding}).save(dir, key)
+	}
+	if shortErr == nil {
+		_, e = client.PairShort(ctx, short, name, confirm, save)
+	} else {
+		_, e = client.Pair(ctx, t, name, confirm, save)
+	}
 	if e != nil {
 		return fmt.Errorf("配对未完成，请检查 one2all signal status 后再试：%w", e)
 	}

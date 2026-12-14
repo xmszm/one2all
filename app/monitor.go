@@ -73,7 +73,7 @@ func (a *app) monitorFor(n node) *monitor {
 		m.n.Store(&n)
 		m.name = n.Name
 	}
-	if a.live && !a.monitorsPaused && a.ctx != nil && m.cancel == nil {
+	if a.live && (!a.offline || n.Host != "") && !a.monitorsPaused && a.ctx != nil && m.cancel == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		m.cancel = cancel
 		go m.loop(ctx, a.ctx)
@@ -149,7 +149,8 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 			msg = "P2P 直连失败，请检查网络或切回同一局域网"
 		}
 		var fe fatalError
-		if errors.As(err, &fe) {
+		fatal := errors.As(err, &fe)
+		if fatal {
 			msg = err.Error()
 		}
 		c.Post(func() {
@@ -157,6 +158,9 @@ func (m *monitor) loop(ctx context.Context, c *ui.Context) {
 				m.fail(msg)
 			}
 		})
+		if fatal {
+			return
+		}
 		select {
 		case <-ctx.Done():
 			return

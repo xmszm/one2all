@@ -2,7 +2,7 @@
 # one2all signaling Hub, Linux/systemd only. Does not edit any reverse proxy.
 set -eu
 umask 077
-version=v0.7.0
+version=v0.8.0
 base=https://github.com/xmszm/one2all/releases/download/$version
 usage() {
     echo 'Usage: sh install-hub.sh [--domain mqtt.xmszm.top] (--accept-tos | --proxy) [--check]'

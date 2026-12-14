@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"one2all/core/status"
+	"one2all/core/version"
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
@@ -50,7 +51,7 @@ func (p *prober) cpuPercent() float64 {
 }
 
 func collect(cpuPct float64) Status {
-	st := Status{OS: runtime.GOOS, Arch: runtime.GOARCH, CPUPercent: cpuPct, CPUCores: runtime.NumCPU(), Time: time.Now()}
+	st := Status{Version: version.Tag, OS: runtime.GOOS, Arch: runtime.GOARCH, CPUPercent: cpuPct, CPUCores: runtime.NumCPU(), Time: time.Now()}
 	st.Hostname, _ = os.Hostname()
 	if hi, err := host.Info(); err == nil {
 		st.Platform = strings.TrimSpace(hi.Platform + " " + hi.PlatformVersion)

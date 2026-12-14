@@ -395,7 +395,12 @@ func (a *app) settings() {
 				mobile.ListRow(mobile.RowOptions{Title: "终端自动重连", Subtitle: "网络恢复后重试", Trailing: func() { mobile.Switch(a.autoRetry, "终端自动重连") }}).OnClick(func() { a.autoRetry.Set(!a.autoRetry.Peek()) })
 				mobile.ListRow(mobile.RowOptions{Title: "切换时振动", Trailing: func() { mobile.Switch(a.haptics, "切换时振动") }}).OnClick(func() { a.haptics.Set(!a.haptics.Peek()) })
 			})
-			ui.ButtonBase().Label("版本更新").Style(rowPress, s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Background(paper), s.Radius(18)).OnClick(func() { a.router.Push("/updates") }).Children(func() {
+			ui.ButtonBase().Label("版本更新").Style(rowPress, s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Background(paper), s.Radius(18)).OnClick(func() {
+				a.router.Push("/updates")
+				if a.live && a.updates.latest.Peek().Tag == "" {
+					a.checkUpdates(false)
+				}
+			}).Children(func() {
 				brandMark()
 				ui.Text("版本更新").Style(sectionTitle, s.Grow(1))
 				ui.Text(func() string {

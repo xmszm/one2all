@@ -5,13 +5,19 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"one2all/core/online"
+	"one2all/core/version"
 )
 
 const usage = `one2all — 电脑上的针
 
 用法:
+  one2all version                             显示版本
+  one2all update [--check]                    检查更新，确认后升级，不重启节点
   one2all node [-listen :2222] [-shell 路径]   运行针（SSH 服务 + 探针 + 会话保持）
-  one2all pair <邀请>                          跨网长期授权，需电脑和手机双向确认
+  one2all <6 位短码>                         跨网配对，核对手机指纹并在电脑上授权
+  one2all pair <邀请>                         也兼容旧版长邀请
   one2all signal status|off                   查看或撤销跨网授权
   one2all signal use <https://域名>            更换 v3 信令，不变更授权
   one2all join <邀请>                          前台 P2P 直连，不中继；Ctrl+C 停止共享
@@ -38,6 +44,10 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
+	case "version", "--version", "-v":
+		fmt.Println("one2all", version.Tag)
+	case "update":
+		err = runUpdate(os.Args[2:])
 	case "node":
 		err = runNode(os.Args[2:])
 	case "pair":
@@ -65,6 +75,10 @@ func main() {
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
+		if _, e := online.ParseShort(os.Args[1]); len(os.Args) == 2 && e == nil {
+			err = runSignalPair(os.Args[1:])
+			break
+		}
 		fmt.Print(usage)
 		os.Exit(2)
 	}

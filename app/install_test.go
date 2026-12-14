@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"one2all/core/online"
+	"one2all/core/version"
 )
 
 func TestInstallerCommand(t *testing.T) {
@@ -29,10 +30,11 @@ func TestInstallerCommand(t *testing.T) {
 	if meta.Android.Identifier != "io.github.xmszm.one2all" {
 		t.Fatal("unexpected Android application ID", meta.Android.Identifier)
 	}
-	for _, permission := range meta.Android.Permissions {
-		if strings.HasSuffix(permission, "INSTALL_PACKAGES") {
-			t.Fatalf("不应申请安装权限: %s", permission)
-		}
+	if len(meta.Android.Permissions) != 1 || meta.Android.Permissions[0] != "REQUEST_INSTALL_PACKAGES" {
+		t.Fatal("unexpected permissions")
+	}
+	if version.Tag != releaseTag || installerTag != releaseTag {
+		t.Fatal("mismatched release versions")
 	}
 	if !strings.HasSuffix(releaseBase, "/"+installerTag+"/") {
 		t.Fatal("installer version mismatch")
@@ -102,13 +104,16 @@ func TestFirstInstallSingleLine(t *testing.T) {
 	if b, err := hex.DecodeString(installerCommit); err != nil || len(b) != 20 {
 		t.Fatal("must use full commit")
 	}
-	const secret = "ABCDEFGHIJKLMNOPQRSTUA"
-	cmd := "one2all pair o2p3:" + secret
+	const secret = "K7M4D9"
+	cmd := "one2all pair " + secret
+	if installCommand(cmd, 2) != "one2all "+secret {
+		t.Fatal("short CLI alias")
+	}
 	for platform, file := range []string{"install.ps1", "install.sh"} {
 		got := quickInstall(cmd, platform)
 		endpoint := []string{"w.txt", "s.sh"}[platform]
-		want := []string{"irm " + quickBase + "w.txt|%{& (iex $_) '" + secret + "'}", "curl -qfsS " + quickBase + "s.sh|sh -s -- " + secret}[platform]
-		if got != want || len(got) > []int{82, 81}[platform] {
+		want := []string{`powershell -c "&(iex(irm ` + quickBase + `w.txt)) '` + secret + `'"`, "curl -qfsS " + quickBase + "s.sh|sh -s -- " + secret}[platform]
+		if got != want || len(got) > []int{76, 65}[platform] {
 			t.Fatal("expected compact installer", platform, len(got))
 		}
 		wrapper, err := os.ReadFile("../pages/" + quickRevision + "/" + endpoint)
@@ -144,6 +149,9 @@ func TestQuickInstallerLocalArguments(t *testing.T) {
 		for i := range 2 {
 			got := quickInstall(cmd, i)
 			fetch, run, ok := strings.Cut(got, "|")
+			if i == 0 {
+				fetch, run, ok = strings.Cut(got, ")) ")
+			}
 			if !ok || strings.Contains(fetch, want) || strings.Count(run, want) != 1 || strings.ContainsAny(got, "\r\n") {
 				t.Fatal("local argument mismatch", i)
 			}
