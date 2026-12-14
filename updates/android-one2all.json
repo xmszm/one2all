@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 新版电脑运行 one2all pair，阅读授权说明后只输入一次自己手机的六位短码，默认登录自启。复制的预填命令只需确认一次。\n- 信令握手与本机网络地址收集并行，分开计算协商和直连超时。已有授权不需要重新配对。\n- 电脑列表区分信令超时、电脑未上线、直连失败和授权问题。点「监控」查看具体原因。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24386084,
+        "digest": "sha256:000387c3462dbe77a135cb5518c3a174372c2500d8adc0f5bdf3c0249f5234e4"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.1",
     "draft": false,
     "prerelease": true,

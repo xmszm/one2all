@@ -1,44 +1,44 @@
 [
   {
-    "tag_name": "v0.8.1",
+    "tag_name": "v0.8.2",
     "draft": false,
     "prerelease": true,
     "assets": [
       {
         "name": "one2all-darwin-amd64",
         "state": "uploaded",
-        "size": 13513824,
-        "digest": "sha256:6453466bff7364752065be105d84ef7c5b8724f88b0b8325e8c3aa684f86afe1"
+        "size": 13517952,
+        "digest": "sha256:6488c88927089403fade729e4b2b393d71b4db5754c281a7d8cde5dd9e72506e"
       },
       {
         "name": "one2all-darwin-arm64",
         "state": "uploaded",
-        "size": 12590882,
-        "digest": "sha256:4080c65e1e7f115b37d29d13eb79914e2c5979b9f792026465cec42c59bbd2f9"
+        "size": 12607426,
+        "digest": "sha256:53415db0585b7b3f8802c505db512353de445a3f3a3325560e7913c6508e2635"
       },
       {
         "name": "one2all-linux-amd64",
         "state": "uploaded",
-        "size": 13148320,
-        "digest": "sha256:776c507dee10b14309bb90e99f6eeb1ea8563f861273684352db141187b2c0f2"
+        "size": 13152416,
+        "digest": "sha256:95f6022fe528f4111d9033e9d36f3a35123b4696c10a08e8cace98c0d10b5461"
       },
       {
         "name": "one2all-linux-arm64",
         "state": "uploaded",
         "size": 12189856,
-        "digest": "sha256:a63fa45e59eee63cdc21ecda72a085ee3971dc976971e72eaf5fd9107c640360"
+        "digest": "sha256:995f53a70efe994aec38cdc5818fe5f075f565d6e3ea03f348e0081c964b341e"
       },
       {
         "name": "one2all-windows-amd64.exe",
         "state": "uploaded",
-        "size": 13543936,
-        "digest": "sha256:eb8a25e3fe09452c74ca64edb9f6a7741a777c23896dfdd6d46310862981290d"
+        "size": 13548544,
+        "digest": "sha256:d42ffe6a197d342e01ab323143f8f82726293556794f598b129bc9f0ccab97b0"
       },
       {
         "name": "one2all-windows-arm64.exe",
         "state": "uploaded",
-        "size": 12328448,
-        "digest": "sha256:5a12ebb7e4a0196c8589e87eaaf2c91dcc50a6bb8d674cb07740f74cbc90db6d"
+        "size": 12332544,
+        "digest": "sha256:4e480bfbeeab901be9d8bcb0c57530ff52e170d53ac7293cb470952e46feb920"
       }
     ]
   }
