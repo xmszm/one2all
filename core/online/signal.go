@@ -68,6 +68,9 @@ func (r Registration) message(s Signal, offer *Signal) []byte {
 	return frame("signal", role, r.Grant.Signature, r.Session, s.ID, fmt.Sprint(s.Expires), binding, s.SDP)
 }
 func (r Registration) Valid(s Signal, offer *Signal) bool {
+	return r.validAt(s, offer, time.Now())
+}
+func (r Registration) validAt(s Signal, offer *Signal, now time.Time) bool {
 	key := r.Grant.Admin
 	if offer != nil {
 		if s.ID != offer.ID || s.Expires != offer.Expires {
@@ -75,7 +78,7 @@ func (r Registration) Valid(s Signal, offer *Signal) bool {
 		}
 		key = r.Grant.Host
 	}
-	remaining := time.Until(time.Unix(s.Expires, 0))
+	remaining := time.Unix(s.Expires, 0).Sub(now)
 	return nonceOK(r.Session) && nonceOK(s.ID) && remaining > 0 && remaining <= SignalLifetime+5*time.Second && ValidSDP(s.SDP) && verify(key, s.Signature, r.message(s, offer))
 }
 

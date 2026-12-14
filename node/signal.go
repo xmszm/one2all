@@ -100,7 +100,7 @@ func runSignal(args []string) error {
 		if err := editOwner(dir, func() error { return os.Remove(path) }); err != nil {
 			return err
 		}
-		fmt.Println("已撤销跨网授权，节点将在约 2 秒内断开该线路。独立局域网授权不变。")
+		fmt.Println("已撤销跨网授权，节点将在约 2 秒内关闭此授权的局域网和 P2P 连接。独立局域网授权不变。")
 		return nil
 	}
 	change := len(args) == 2 && args[0] == "use"
@@ -162,7 +162,7 @@ func moveOwner(dir string, key ssh.Signer, raw []byte, o signalOwner, addr strin
 // script, a pipe, or a legacy invitation as interactive consent.
 func requestShort(in *bufio.Reader, out io.Writer) (online.ShortCode, error) {
 	fmt.Fprintln(out, "仅输入自己手机上的 6 位短码。提交即长期授权该手机以当前用户身份使用终端、命令和文件，并开启后台运行和登录自启。")
-	fmt.Fprintln(out, "仅 P2P 直连；TCP 2222 仍限独立局域网授权。撤销：one2all signal off；关闭自启：one2all autostart off。")
+	fmt.Fprintln(out, "优先局域网直连（UDP/TCP 2222），跨网仅 P2P。撤销：one2all signal off；关闭自启：one2all autostart off。")
 	fmt.Fprint(out, "输入手机短码并授权（直接回车取消）：")
 	line, err := in.ReadString('\n')
 	if err != nil || strings.TrimSpace(line) == "" {
@@ -179,7 +179,7 @@ func confirmGrant(in *bufio.Reader, out io.Writer, g online.Grant, typed bool) (
 	if typed {
 		return true, true
 	}
-	fmt.Fprintln(out, "请核对自己手机上的指纹。授权允许长期访问终端、命令和文件，后台运行并默认登录自启。TCP 2222 仅限独立局域网授权。")
+	fmt.Fprintln(out, "请核对自己手机上的指纹。授权允许长期访问终端、命令和文件，后台运行并默认登录自启。已配对手机可通过局域网（UDP/TCP 2222）或 P2P 直连。")
 	fmt.Fprintln(out, "撤销：one2all signal off；关闭自启：one2all autostart off。")
 	fmt.Fprint(out, "输入 yes 授权并自启，输入 manual 授权但不新增自启，其他输入取消：")
 	line, err := in.ReadString('\n')
@@ -357,6 +357,7 @@ func (srv *server) watchOwner(ctx context.Context, dir string, key ssh.Signer) {
 				if revoke == nil || owner.Binding != next.Binding {
 					stop()
 					life, revoke = ownerContext(ctx)
+					srv.startLocalOwner(life, next.Binding)
 				} else if stopRegistration != nil {
 					stopRegistration()
 				}

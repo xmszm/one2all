@@ -172,7 +172,7 @@ func (r *room) connect(code string) {
 		r.timer.Stop()
 		r.timer = nil
 	}
-	if r.app.offline && r.device.Host == "" && code == "" {
+	if r.app.offline && !r.device.V3 && r.device.Host == "" && code == "" {
 		r.canRetry = true
 		r.message.Set("等待网络恢复…")
 		return
@@ -253,7 +253,7 @@ func (a *app) resumeConnections() {
 func (a *app) networkChanged(online bool) {
 	a.offline = !online
 	for _, n := range a.nodes.Peek() {
-		if !online && n.Host == "" {
+		if !online && !n.V3 && n.Host == "" {
 			if m := a.monitors[n.id()]; m != nil && !m.online.Peek() {
 				m.stop()
 				m.fail("等待网络恢复…")

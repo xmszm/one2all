@@ -105,7 +105,26 @@ func derive(secret []byte, purpose string) []byte {
 	return k
 }
 
+// Anchor a v3 registration to a bounded time estimate from its HTTPS
+// upgrade. This never sets the system clock or relaxes the signed lifetime.
+// Use monotonic elapsed time so a wall-clock correction cannot revive IDs.
+type signalClock struct{ start, reference time.Time }
+
+func newSignalClock(start, end time.Time, date string) signalClock {
+	ref := end
+	rtt := end.Sub(start)
+	if server, e := http.ParseTime(date); e == nil && rtt >= 0 && rtt <= 5*time.Second {
+		approx := server.Add(rtt/2 + 500*time.Millisecond)
+		if delta := approx.Sub(end).Abs(); delta > 2*time.Second && delta <= 2*time.Minute {
+			ref = approx
+		}
+	}
+	return signalClock{end, ref.Round(0)}
+}
+func (c signalClock) now() time.Time { return c.reference.Add(time.Since(c.start)) }
+
 type mailbox struct {
+	clock signalClock
 	ws    *websocket.Conn
 	route Route
 	key   ed25519.PrivateKey
@@ -209,6 +228,7 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 		hc = *c.HTTP
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	started := time.Now()
 	ws, resp, err := websocket.Dial(setup, "wss"+strings.TrimPrefix(addr, "https")+V3Path, &websocket.DialOptions{HTTPClient: &hc})
 	if err != nil {
 		if resp != nil {
@@ -217,6 +237,7 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 		return "", fmt.Errorf("无法连接信令服务 %s：%w", addr, err)
 	}
 	m.ws = ws
+	m.clock = newSignalClock(started, time.Now(), resp.Header.Get("Date"))
 	ok := false
 	defer func() {
 		if !ok {
@@ -299,7 +320,7 @@ func (d Direct) PrepareOffer(parent context.Context, hostID string) (func(contex
 			return "", ErrInvalid
 		}
 		reg := Registration{g, session}
-		offer := Signal{ID: Nonce(), Expires: time.Now().Add(SignalLifetime).Unix(), SDP: sdp}
+		offer := Signal{ID: Nonce(), Expires: m.clock.now().Add(SignalLifetime).Unix(), SDP: sdp}
 		sig, err := sign(d.Key, reg.message(offer, nil))
 		offer.Signature = sig
 		if err != nil {
@@ -317,7 +338,7 @@ func (d Direct) PrepareOffer(parent context.Context, hostID string) (func(contex
 		if err = wsjson.Read(ctx, m.ws, &reply); err != nil {
 			return "", err
 		}
-		if reply.Step != "answer" || reply.ID != offer.ID || m.unseal(reply, &answer) != nil || !reg.Valid(answer, &offer) {
+		if reply.Step != "answer" || reply.ID != offer.ID || m.unseal(reply, &answer) != nil || !reg.validAt(answer, &offer, m.clock.now()) {
 			return "", ErrDenied
 		}
 		return answer.SDP, nil
@@ -379,10 +400,10 @@ func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 		if err := wsjson.Read(ctx, m.ws, &e); err != nil {
 			return err
 		}
-		if e.Step != "offer" || !nonceOK(e.ID) || m.unseal(e, &offer) != nil || offer.ID != e.ID || !reg.Valid(offer, nil) {
+		if e.Step != "offer" || !nonceOK(e.ID) || m.unseal(e, &offer) != nil || offer.ID != e.ID || !reg.validAt(offer, nil, m.clock.now()) {
 			continue
 		}
-		now := time.Now().Unix()
+		now := m.clock.now().Unix()
 		for id, until := range used {
 			if until <= now {
 				delete(used, id)
@@ -399,7 +420,8 @@ func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 		}
 		go func() {
 			defer func() { <-slots }()
-			setup, stop := context.WithDeadline(ctx, time.Unix(offer.Expires, 0))
+			remaining := time.Unix(offer.Expires, 0).Sub(m.clock.now())
+			setup, stop := context.WithTimeout(ctx, min(remaining, SignalLifetime))
 			defer stop()
 			answer(setup, offer.SDP, func(sdp string) error {
 				if !ValidSDP(sdp) {

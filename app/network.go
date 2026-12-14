@@ -199,7 +199,7 @@ func (a *app) onlineForm() {
 	n := a.network
 	ui.Show(func() bool { return !n.busy.Get() }, func() {
 		ui.Text("一次配对，无需账号").Style(sectionTitle)
-		ui.Text("仅在自己的电脑上配对。授权后手机可访问终端和文件，电脑默认后台运行并登录自启。只走直连，不中继。").Style(secondary)
+		ui.Text("仅在自己的电脑上配对。授权后手机可访问终端和文件，电脑默认后台运行并登录自启。同一局域网优先直连，跨网不中继。").Style(secondary)
 		ui.Text(func() string { return "信令：" + n.address.Get() + " · Cloudflare STUN" }).Style(secondary, s.BreakAll(true))
 		ui.PrimaryButton("生成在线邀请").Style(action).Disabled(func() bool { return n.admin.Get() == "" }).OnClick(a.inviteOnline)
 	})
@@ -210,8 +210,8 @@ func (a *app) onlineForm() {
 	ui.Show(func() bool { return n.message.Get() != "" }, func() { ui.Text(n.message).Style(secondary) })
 	ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {
 		ui.Show(func() bool { return n.address.Get() == online.DefaultHub }, func() {
-			ui.Text(func() string { return strings.TrimPrefix(a.linkCmd.Get(), "one2all pair ") }).Style(s.Font("monospace"), s.FontSize(28), s.FontWeight(s.Semibold))
-			ui.Text("已安装新版？运行 one2all pair，输入短码即授权并登录自启。仅限自己的电脑。").Style(secondary)
+			ui.Text(func() string { return "one2all " + strings.TrimPrefix(a.linkCmd.Get(), "one2all pair ") }).Style(s.Font("monospace"), s.FontSize(28), s.FontWeight(s.Semibold))
+			ui.Text("已安装的电脑直接执行上方命令，核对手机指纹后确认。").Style(secondary)
 		})
 		a.commandActions()
 		ui.Text("可切换应用。勿转发，关闭面板即取消。").Style(secondary)

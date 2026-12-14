@@ -9,25 +9,30 @@ import (
 	"io"
 	"log"
 	"net"
-	"one2all/core/version"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"one2all/core/online"
+	"one2all/core/version"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
 
 type server struct {
-	cfg   *ssh.ServerConfig
-	sess  *sessions
-	pools *sync.Map // SSH public key fingerprint -> session table
-	probe *prober
-	shell string
+	discovery bool
+	local     atomic.Pointer[localOwner]
+	cfg       *ssh.ServerConfig
+	sess      *sessions
+	pools     *sync.Map // SSH public key fingerprint -> session table
+	probe     *prober
+	shell     string
 }
 
 type ptyReq struct {
@@ -91,11 +96,14 @@ func startNode(o nodeOptions) (*server, net.Listener, error) {
 			return nil, nil, err
 		}
 	}
-	srv := &server{pools: new(sync.Map), probe: &prober{}, shell: sh}
+	srv := &server{discovery: o.listen == ":2222", pools: new(sync.Map), probe: &prober{}, shell: sh}
 	srv.cfg = &ssh.ServerConfig{
 		ServerVersion: sharedBanner,
 		PublicKeyCallback: func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 			fp := ssh.FingerprintSHA256(key)
+			if strings.HasPrefix(meta.User(), online.LANUserPrefix) {
+				return srv.authorizeLocal(meta, fp)
+			}
 			if keys.allowed(key) {
 				return &ssh.Permissions{Extensions: map[string]string{"fp": fp}}, nil
 			}
@@ -189,7 +197,17 @@ func (srv *server) handleConn(nc net.Conn) {
 		return
 	}
 	nc.SetDeadline(time.Time{})
-	who := fmt.Sprintf("%s@%s", sc.User(), sc.RemoteAddr())
+	user := sc.User()
+	if id := sc.Permissions.Extensions["local-grant"]; id != "" {
+		o := srv.local.Load()
+		if o == nil || o.challenge != id || o.life.Err() != nil {
+			return
+		}
+		stop := context.AfterFunc(o.life, func() { nc.Close() })
+		defer stop()
+		user = "local-v3"
+	}
+	who := fmt.Sprintf("%s@%s", user, sc.RemoteAddr())
 	log.Printf("连接 %s（%s）", who, sc.Permissions.Extensions["fp"])
 	go ssh.DiscardRequests(reqs)
 	owner := srv.forPhone(sc.Permissions.Extensions["fp"])

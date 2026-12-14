@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -132,7 +133,7 @@ func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Cli
 		}
 		opts := mesh.Options{STUN: mesh.PublicSTUN}
 		if direct, ok := signal.(online.Direct); ok {
-			return dialV3(ctx, opts, direct, n.HostKey)
+			return localOrPeer(ctx, direct.Binding, func() (net.Conn, error) { return dialV3(ctx, opts, direct, n.HostKey) })
 		}
 		return opts.Dial(ctx, func(ctx context.Context, sdp string) (string, error) { return signal.Exchange(ctx, n.HostKey, sdp) })
 	})
@@ -167,6 +168,33 @@ func dialV3(parent context.Context, opts mesh.Options, d online.Direct, hostID s
 			return result.exchange(wait, sdp)
 		}
 	})
+}
+
+// A discovered endpoint is per dial. Never persist it as an independent
+// LAN grant; revocation of the v3 binding must also revoke this route.
+type pairedLANConn struct {
+	net.Conn
+	user string
+}
+
+func localOrPeer(ctx context.Context, b online.Binding, peer func() (net.Conn, error)) (net.Conn, error) {
+	lan, e := b.LAN()
+	if e != nil {
+		return nil, e
+	}
+	addr, e := lan.Discover(ctx)
+	if e == nil {
+		c, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp4", addr.String())
+		if err == nil {
+			local := c.LocalAddr().(*net.TCPAddr).AddrPort()
+			local = netip.AddrPortFrom(local.Addr().Unmap(), local.Port())
+			return &pairedLANConn{c, lan.User(local, addr)}, nil
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return peer()
 }
 
 var errSSHHandshake = errors.New("SSH 握手失败")
@@ -233,7 +261,11 @@ func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, pee
 	}
 	direct, err := peer(ctx)
 	if err == nil {
-		cl, e := handshake(ctx, direct, n.Hub, cfg, 4*time.Second)
+		peerCfg := *cfg
+		if local, ok := direct.(*pairedLANConn); ok {
+			peerCfg.User = local.user
+		}
+		cl, e := handshake(ctx, direct, n.Hub, &peerCfg, 4*time.Second)
 		if e == nil {
 			return cl, seen, nil
 		}

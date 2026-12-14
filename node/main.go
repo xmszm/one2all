@@ -16,8 +16,8 @@ const usage = `one2all — 电脑上的针
   one2all version                             显示版本
   one2all update [--check]                    检查更新，确认后升级，不重启节点
   one2all node [-listen :2222] [-shell 路径]   运行针（SSH 服务 + 探针 + 会话保持）
-  one2all pair                                输入自己手机的 6 位短码，授权并登录自启
-  one2all <6 位短码>                          预填短码，核对手机指纹后确认一次
+  one2all <6 位短码>                          直接配对，核对手机指纹后确认一次
+  one2all pair                                可选：交互输入自己手机的短码，授权并登录自启
   one2all pair <邀请>                         也兼容旧版长邀请
   one2all signal status|off                   查看或撤销跨网授权
   one2all signal use <https://域名>            更换 v3 信令，不变更授权

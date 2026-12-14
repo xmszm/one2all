@@ -33,13 +33,14 @@ type monitor struct {
 	n    atomic.Pointer[node]
 
 	// 以下 signal 只在主线程写。
-	status  *ui.Signal[*status.Status]
-	hist    *ui.Signal[[]sample]
-	online  *ui.Signal[bool]
-	state   *ui.Signal[string]
-	issue   *ui.Signal[string]
-	route   *ui.Signal[string]
-	latency *ui.Signal[string]
+	status    *ui.Signal[*status.Status]
+	hist      *ui.Signal[[]sample]
+	online    *ui.Signal[bool]
+	state     *ui.Signal[string]
+	issue     *ui.Signal[string]
+	route     *ui.Signal[string]
+	latency   *ui.Signal[string]
+	localAddr *ui.Signal[string]
 
 	prev   *status.Status // 上一次采样，算网速用；只在主线程用
 	cancel context.CancelFunc
@@ -53,7 +54,7 @@ func newMonitor(n node) *monitor {
 		online: ui.NewSignal(false),
 		state:  ui.NewSignal("未连接"),
 		issue:  ui.NewSignal(""),
-		route:  ui.NewSignal(""), latency: ui.NewSignal(""),
+		route:  ui.NewSignal(""), latency: ui.NewSignal(""), localAddr: ui.NewSignal(""),
 	}
 	m.n.Store(&n)
 	return m
@@ -74,7 +75,7 @@ func (a *app) monitorFor(n node) *monitor {
 		m.n.Store(&n)
 		m.name = n.Name
 	}
-	if a.live && (!a.offline || n.Host != "") && !a.monitorsPaused && a.ctx != nil && m.cancel == nil {
+	if a.live && (!a.offline || n.Host != "" || n.V3) && !a.monitorsPaused && a.ctx != nil && m.cancel == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		m.cancel = cancel
 		go m.loop(ctx, a.ctx)
@@ -127,6 +128,7 @@ func (m *monitor) fail(msg string) {
 	m.state.Set(msg)
 	m.issue.Set("")
 	m.route.Set("")
+	m.localAddr.Set("")
 	m.latency.Set("")
 }
 
@@ -179,9 +181,14 @@ func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error
 	}
 	defer release()
 	route := connectionRoute(cl)
+	local := ""
+	if route == directRoute {
+		local = cl.RemoteAddr().String()
+	}
 	c.Post(func() {
 		if ctx.Err() == nil {
 			m.route.Set(route)
+			m.localAddr.Set(local)
 			m.latency.Set("")
 		}
 	})

@@ -67,7 +67,12 @@ func detailHeader(m *monitor) {
 	ui.Column().Style(section).Children(func() {
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			ui.Icon(computer).Style(s.Width(21), s.Height(21), s.TextColor(brand))
-			ui.Text(m.node().addr()).Style(s.Grow(1), s.SingleLine(true), s.FontSize(15), s.FontWeight(s.Semibold))
+			ui.Text(func() string {
+				if addr := m.localAddr.Get(); addr != "" {
+					return addr
+				}
+				return m.node().addr()
+			}).Style(s.Grow(1), s.SingleLine(true), s.FontSize(15), s.FontWeight(s.Semibold))
 		})
 		ui.Show(func() bool { return m.latency.Get() != "" }, func() { infoRow("SSH 往返", m.latency.Get) })
 		if m.node().Hub != "" {

@@ -190,10 +190,14 @@ func (a *app) deviceRow(n node) {
 				})
 				ui.Text(func() string {
 					if m.online.Get() && m.route.Get() != "" {
+						label := m.route.Get()
 						if latency := m.latency.Get(); latency != "" {
-							return m.route.Get() + " · " + latency + " · " + n.addr()
+							label += " · " + latency
 						}
-						return m.route.Get() + " · " + n.addr()
+						if local := m.localAddr.Get(); local != "" {
+							label += " · " + local
+						}
+						return label
 					}
 					return n.addr()
 				}).Style(secondary, s.SingleLine(true))

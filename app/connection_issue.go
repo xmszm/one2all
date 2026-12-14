@@ -33,13 +33,13 @@ func connectionIssue(err error) (string, string) {
 		return "网络地址不可用", "未取得可用的直连地址，请检查手机网络和 VPN 状态。"
 	case errors.Is(err, mesh.ErrExchange):
 		if errors.Is(err, context.DeadlineExceeded) {
-			return "信令超时", "未及时收到协商结果，正在重试。请在设置中测试信令服务。"
+			return "信令超时", "请同步两端系统时间。同一局域网下，请确认两端均已更新，网络允许 UDP 广播和 TCP 2222。"
 		}
 		return "信令中断", signalError(err, stageConnect)
 	case errors.Is(err, errSSHHandshake):
-		return "SSH 未连接", "P2P 已建立，但 SSH 握手未完成。请检查电脑节点状态。"
+		return "SSH 未连接", "直连已建立，但 SSH 握手未完成。请检查电脑节点状态。"
 	case errors.Is(err, mesh.ErrConnectivity) || errors.Is(err, mesh.ErrUnavailable):
-		return "直连失败", "未能建立 P2P 直连。请检查两端网络是否允许 UDP，或在同一 Wi-Fi 下添加局域网授权。"
+		return "直连失败", "未能建立 P2P 直连。请检查网络是否允许 UDP；同一 Wi-Fi 下可尝试独立局域网配对。"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "连接超时", "连接超时，请检查两端网络。"
 	default:

@@ -13,6 +13,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"one2all/core/mesh"
 	"one2all/core/online"
+	"one2all/core/status"
 )
 
 func TestNetworkIdentityKeepsRooms(t *testing.T) {
@@ -66,7 +67,7 @@ func TestOnlineSheet(t *testing.T) {
 	a.linkCmd.Set("one2all pair K7M4D9")
 	tt.Advance(time.Second)
 	press(t, tt, "复制短命令")
-	if tt.Clipboard() != "one2all K7M4D9" || !tt.HasText("再次复制短命令") || !tt.HasText("K7M4D9") {
+	if tt.Clipboard() != "one2all K7M4D9" || !tt.HasText("再次复制短命令") || !tt.HasText("one2all K7M4D9") || tt.HasText("one2all pair") {
 		t.Fatal("wrong clipboard")
 	}
 	tt.SetWindowActive(false)
@@ -263,5 +264,31 @@ func TestSignalFailureRetriesPairedLANOnly(t *testing.T) {
 	n.P2P = false
 	if _, _, e := dialRoutes(ctx, n, "", admin, peer); e == nil || calls != 2 {
 		t.Fatal("legacy record started P2P without new consent")
+	}
+}
+
+func TestV3DiscoveredAddressIsTransient(t *testing.T) {
+	n := node{Name: "办公电脑", HostKey: "pinned", Hub: online.DefaultHub, P2P: true, V3: true}
+	a := newApp([]node{n}, nil)
+	tt := ui.NewTester(a.view, 390, 810)
+	defer tt.Close()
+	tt.Frame()
+	m := a.monitorFor(n)
+	m.route.Set(directRoute)
+	m.localAddr.Set("192.168.4.9:2222")
+	m.push(&status.Status{Time: time.Now()})
+	tt.Advance(time.Second)
+	if !tt.HasText("局域网直连") || !tt.HasText("192.168.4.9:2222") || tt.HasText("信令 · ") || m.node().Host != "" || a.nodes.Peek()[0].Host != "" {
+		t.Fatal("discovered address persisted or mislabelled", tt.Texts())
+	}
+	m.fail("离线")
+	tt.Advance(time.Second)
+	if m.localAddr.Peek() != "" || tt.HasText("192.168.4.9:2222") {
+		t.Fatal("stale LAN endpoint")
+	}
+	called := false
+	_, err := localOrPeer(t.Context(), online.Binding{}, func() (net.Conn, error) { called = true; return nil, nil })
+	if !errors.Is(err, online.ErrDenied) || called {
+		t.Fatal("invalid binding tried another route")
 	}
 }
