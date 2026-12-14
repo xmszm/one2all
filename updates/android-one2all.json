@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.7.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 新电脑也能复制一条较短的安装配对命令，不需要提前装 one2all。Windows 支持 CMD 和 PowerShell，macOS / Linux 使用 curl。\n- 快捷命令从 GitHub 的固定提交下载脚本，脚本校验电脑端 SHA-256。需要在执行前额外验证脚本哈希时，可选「双重校验」。\n- 保留已安装电脑的短命令和双方指纹确认。电脑端及信令协议仍为 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24175804,
+        "digest": "sha256:63bbfa33db2a6a96974aa9a1e54d0cad3fb263a4262807cc17127b7d4dae8608"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.7.1",
     "draft": false,
     "prerelease": true,
