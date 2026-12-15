@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][ValidateSet('link','join','pair','help')][string]$Action, [string]$Invitation)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$version = 'v0.8.6'
+$version = 'v0.8.7'
 $base = "https://github.com/xmszm/one2all/releases/download/$version"
 $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($cpu -notin 'AMD64','ARM64') { throw "Unsupported CPU: $cpu" }

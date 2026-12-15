@@ -158,3 +158,79 @@ func TestSlowAPIDoesNotBlockIndex(t *testing.T) {
 		t.Fatal("leaked API request")
 	}
 }
+
+func TestOfficialAssetFallback(t *testing.T) {
+	for _, mismatch := range []bool{false, true} {
+		t.Run(fmt.Sprint(mismatch), func(t *testing.T) {
+			a := fixture([]byte("verified"))
+			var steps int
+			transport(t, func(r *http.Request) (*http.Response, error) {
+				steps++
+				switch r.URL.String() {
+				case Releases + "/download/" + a.Tag + "/" + a.Name:
+					resp := response(200, "ver")
+					resp.ContentLength = a.Size
+					return resp, nil
+				case repoAPI + "/tags/" + a.Tag:
+					sum := a.Digest
+					if mismatch {
+						sum = strings.Repeat("0", 64)
+					}
+					return response(200, fmt.Sprintf(`{"tag_name":%q,"assets":[{"id":11,"state":"uploaded","name":%q,"size":8,"digest":"sha256:%s","url":"https://other.invalid/"}]}`, a.Tag, a.Name, sum)), nil
+				case repoAPI + "/assets/11":
+					if mismatch || r.Header.Get("Accept") != "application/octet-stream" || r.Header.Get("Range") != "bytes=3-" {
+						t.Fatal("wrong API resume")
+					}
+					resp := response(206, "ified")
+					resp.Header.Set("Content-Range", "bytes 3-7/8")
+					return resp, nil
+				}
+				t.Fatal("unexpected host", r.URL.Host)
+				return nil, ErrIntegrity
+			})
+			path, e := a.Fetch(t.Context(), t.TempDir(), false, nil)
+			if mismatch {
+				if !errors.Is(e, ErrIntegrity) || steps != 2 {
+					t.Fatal(e, steps)
+				}
+				return
+			}
+			b, readErr := os.ReadFile(path)
+			if e != nil || readErr != nil || steps != 3 || string(b) != "verified" {
+				t.Fatal(e, readErr, steps)
+			}
+		})
+	}
+}
+
+func TestOfficialAPIBoundedRanges(t *testing.T) {
+	data := strings.Repeat("x", (2<<20)+17)
+	a := fixture([]byte(data))
+	requests := 0
+	transport(t, func(r *http.Request) (*http.Response, error) {
+		requests++
+		switch requests {
+		case 1:
+			return nil, errors.New("unreachable")
+		case 2:
+			return response(200, fmt.Sprintf(`{"tag_name":%q,"assets":[{"id":25,"state":"uploaded","name":%q,"size":%d,"digest":"sha256:%s"}]}`, a.Tag, a.Name, a.Size, a.Digest)), nil
+		case 3, 4:
+			start, end, expected := 0, 2<<20, "bytes=0-2097151"
+			if requests == 4 {
+				start, end, expected = 2<<20, len(data), "bytes=2097152-"
+			}
+			if r.URL.String() != repoAPI+"/assets/25" || r.Header.Get("Range") != expected {
+				t.Fatal(r.URL.Host, r.Header.Get("Range"))
+			}
+			resp := response(206, data[start:end])
+			resp.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end-1, len(data)))
+			return resp, nil
+		}
+		t.Fatal("unbounded retry")
+		return nil, ErrIntegrity
+	})
+	_, e := a.Fetch(t.Context(), t.TempDir(), false, nil)
+	if e != nil || requests != 4 {
+		t.Fatal(e, requests)
+	}
+}

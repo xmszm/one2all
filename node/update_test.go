@@ -56,3 +56,37 @@ func TestUpdateChecksAndBackup(t *testing.T) {
 		t.Fatal("overwrote pinned binary")
 	}
 }
+
+func TestResumeDirKeepsOnlyMatchingDownload(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"LOCALAPPDATA", "XDG_CACHE_HOME", "HOME"} {
+		t.Setenv(key, root)
+	}
+	digest := strings.Repeat("a", 64)
+	name := "download-" + digest + ".part"
+	first, save, e := resumeDir(digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(filepath.Join(first, name), []byte("incomplete"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	save()
+	other, finish, e := resumeDir(strings.Repeat("b", 64))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if entries, e := os.ReadDir(other); e != nil || len(entries) != 0 {
+		t.Fatal("cross-version resume")
+	}
+	finish()
+	resumed, cleanup, e := resumeDir(digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer cleanup()
+	data, e := os.ReadFile(filepath.Join(resumed, name))
+	if e != nil || string(data) != "incomplete" {
+		t.Fatal("lost partial", e)
+	}
+}

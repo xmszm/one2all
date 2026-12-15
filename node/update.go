@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-
 	"runtime"
 	"strconv"
 	"strings"
@@ -77,7 +75,7 @@ func nodeMetadata() (string, nodeAsset, error) {
 	return c.tag, c.asset, err
 }
 
-// Only replace an explicitly confirmed, idle executable. Leave the previous
+// Only replace an idle executable on an explicit local update command. Leave the previous
 // version available and never signal the daemon or rewrite startup settings.
 func installNode(path string, asset nodeAsset, r io.Reader, active func() bool, versioned bool) error {
 	return installWithBackup(path, path+".previous", asset, r, active, versioned)
@@ -124,7 +122,7 @@ func installWithBackup(path, old string, asset nodeAsset, r io.Reader, active fu
 	return nil
 }
 
-var errRunning = errors.New("节点或看门狗正在运行。请先保存终端任务并用原程序停止节点，再更新；不会自动结束会话")
+var errRunning = errors.New("节点正在运行，未停止任务。请在管理员手机的「监控 → 检查更新」中升级；若需停机更新，请先保存任务并停止节点")
 
 func nodeActive() bool {
 	for _, file := range []string{"node.pid", "daemon.pid"} {
@@ -183,25 +181,34 @@ func runUpdate(args []string) error {
 	if accelerate {
 		fmt.Println("使用第三方 gh-proxy.com 下载公开安装包，按 GitHub 官方摘要核验。")
 	}
-	fmt.Printf("安装到 %s，保留旧版，不自动重启。输入 yes 继续：", path)
-	line, e := bufio.NewReader(os.Stdin).ReadString('\n')
-	if e != nil || strings.TrimSpace(line) != "yes" {
-		return errors.New("更新已取消")
-	}
-	dir, e := os.MkdirTemp("", "one2all-update-")
+	fmt.Printf("安装到 %s，保留旧版，不自动重启。\n", path)
+	fmt.Println("正在下载并校验安装包，直连失败时自动尝试 GitHub 官方 API…")
+	asset := distribution.Asset{Tag: tag, Name: a.Name, Digest: strings.TrimPrefix(a.Digest, "sha256:"), Size: a.Size}
+	dir, finish, e := resumeDir(asset.Digest)
 	if e != nil {
 		return e
 	}
-	defer os.RemoveAll(dir)
-	asset := distribution.Asset{Tag: tag, Name: a.Name, Digest: strings.TrimPrefix(a.Digest, "sha256:"), Size: a.Size}
-	file, e := asset.Fetch(context.Background(), dir, accelerate, nil)
+	defer finish()
+	last := 0
+	file, e := asset.Fetch(context.Background(), dir, accelerate, func(f float64) {
+		p := int(f * 100)
+		if p >= last+10 || p == 100 {
+			fmt.Printf("下载进度 %d%%\n", p)
+			last = p
+		}
+	})
 	if e != nil {
+		var localErr *os.PathError
+		if !accelerate && !errors.Is(e, distribution.ErrIntegrity) && !errors.As(e, &localErr) {
+			return fmt.Errorf("%w。可执行 one2all update --accelerated 使用第三方 gh-proxy.com 下载公开安装包", e)
+		}
 		return e
 	}
 	r, e := os.Open(file)
 	if e != nil {
 		return e
 	}
+	defer os.Remove(file)
 	defer r.Close()
 	if versioned {
 		if e = os.MkdirAll(filepath.Dir(path), 0700); e != nil {
@@ -210,7 +217,14 @@ func runUpdate(args []string) error {
 	}
 	backup := path + ".previous"
 	if _, err := os.Lstat(backup); err == nil {
-		backup += "-" + version.Tag
+		base := backup + "-" + version.Tag
+		backup = base
+		for suffix := 1; ; suffix++ {
+			if _, e := os.Lstat(backup); e != nil {
+				break
+			}
+			backup = fmt.Sprintf("%s-%d", base, suffix)
+		}
 	}
 	if e = installWithBackup(path, backup, a, r, nodeActive, versioned); e != nil {
 		return e
@@ -220,4 +234,37 @@ func runUpdate(args []string) error {
 		fmt.Println("请使用新路径启动。如配置了 PATH 或自启，请一并切换至新路径。")
 	}
 	return nil
+}
+
+// Use a separate working directory for each invocation. An interrupted partial
+// is keyed by the validated official digest and never receives an executable name.
+func resumeDir(digest string) (string, func(), error) {
+	root, e := os.UserCacheDir()
+	if e == nil {
+		root = filepath.Join(root, "one2all", "updates")
+		e = os.MkdirAll(root, 0700)
+	}
+	if e != nil {
+		root = ""
+	}
+	dir, e := os.MkdirTemp(root, "one2all-update-")
+	if e != nil {
+		return "", nil, e
+	}
+	name := "download-" + digest + ".part"
+	file := filepath.Join(dir, name)
+	saved := filepath.Join(root, name)
+	if root != "" {
+		if info, e := os.Lstat(saved); e == nil && info.Mode().IsRegular() {
+			_ = os.Rename(saved, file)
+		}
+	}
+	return dir, func() {
+		if root != "" {
+			if info, e := os.Lstat(file); e == nil && info.Mode().IsRegular() && info.Size() > 0 {
+				_ = os.Rename(file, saved)
+			}
+		}
+		_ = os.RemoveAll(dir)
+	}, nil
 }

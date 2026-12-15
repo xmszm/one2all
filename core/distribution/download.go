@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,12 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 )
 
 const (
 	Releases   = "https://github.com/xmszm/one2all/releases"
-	API        = "https://api.github.com/repos/xmszm/one2all/releases?per_page=50"
+	repoAPI    = "https://api.github.com/repos/xmszm/one2all/releases"
+	API        = repoAPI + "?per_page=50"
 	Raw        = "https://raw.githubusercontent.com/xmszm/one2all/master/updates/"
 	Pages      = "https://xmszm.github.io/one2all/updates/"
 	mirrorBase = "https://gh-proxy.com/"
@@ -28,7 +31,7 @@ var ErrIntegrity = errors.New("更新包大小、分段或 SHA-256 不符，已�
 var errInterrupted = errors.New("下载中断，请重试")
 var assetPath = regexp.MustCompile(`^v[0-9]{1,5}\.[0-9]{1,2}\.[0-9]{1,2}/[a-zA-Z0-9][a-zA-Z0-9._-]{1,128}$`)
 
-func request(ctx context.Context, url string, asset bool, offset int64) (*http.Response, error) {
+func request(ctx context.Context, url string, asset bool, byteRange string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -36,10 +39,13 @@ func request(ctx context.Context, url string, asset bool, offset int64) (*http.R
 	req.Header.Set("User-Agent", "one2all-update")
 	if asset {
 		req.Header.Set("Accept-Encoding", "identity")
-		if offset > 0 {
-			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+		if strings.HasPrefix(url, repoAPI+"/assets/") {
+			req.Header.Set("Accept", "application/octet-stream")
 		}
-	} else if url == API {
+		if byteRange != "" {
+			req.Header.Set("Range", byteRange)
+		}
+	} else if strings.HasPrefix(url, repoAPI) {
 		req.Header.Set("Accept", "application/vnd.github+json")
 	}
 	client := http.Client{CheckRedirect: func(r *http.Request, via []*http.Request) error {
@@ -56,7 +62,7 @@ func request(ctx context.Context, url string, asset bool, offset int64) (*http.R
 		return resp, nil
 	}
 	resp.Body.Close()
-	if resp.StatusCode >= 500 || resp.StatusCode == 429 || resp.StatusCode == 408 {
+	if asset && (resp.StatusCode == 403 || resp.StatusCode == 404) || resp.StatusCode >= 500 || resp.StatusCode == 429 || resp.StatusCode == 408 {
 		return nil, errInterrupted
 	}
 	return nil, fmt.Errorf("更新请求失败（HTTP %d）", resp.StatusCode)
@@ -78,7 +84,7 @@ func Metadata[T any](parent context.Context, index string, parse func([]byte) (T
 	}
 	results := make(chan result, len(sources))
 	run := func(url string) {
-		resp, err := request(ctx, url, false, 0)
+		resp, err := request(ctx, url, false, "")
 		if err != nil {
 			results <- result{zero, err}
 			return
@@ -122,6 +128,44 @@ type Asset struct {
 	Size              int64
 }
 
+// github.com and api.github.com can have very different routes. Look up the
+// exact tag on the official API, never follow a URL supplied by release JSON.
+// Even when the tag came from a cached index the two sources must agree.
+func (a Asset) apiDownload(parent context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	defer cancel()
+	resp, e := request(ctx, repoAPI+"/tags/"+a.Tag, false, "")
+	if e != nil {
+		return "", e
+	}
+	defer resp.Body.Close()
+	var release struct {
+		Tag    string `json:"tag_name"`
+		Draft  bool
+		Assets []struct {
+			ID, Size            int64
+			Name, State, Digest string
+		}
+	}
+	b, e := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if e != nil || len(b) > 1<<20 || json.Unmarshal(b, &release) != nil {
+		return "", errInterrupted
+	}
+	if release.Draft || release.Tag != a.Tag {
+		return "", ErrIntegrity
+	}
+	for _, asset := range release.Assets {
+		if asset.Name != a.Name {
+			continue
+		}
+		if asset.State != "uploaded" || asset.ID <= 0 || asset.Size != a.Size || asset.Digest != "sha256:"+a.Digest {
+			return "", ErrIntegrity
+		}
+		return fmt.Sprintf("%s/assets/%d", repoAPI, asset.ID), nil
+	}
+	return "", errInterrupted
+}
+
 // Fetch resumes only in an app-private cache, keyed by the official digest.
 // An interrupted file never receives an executable name before verification.
 func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progress func(float64)) (string, error) {
@@ -145,7 +189,11 @@ func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progre
 	if progress == nil {
 		progress = func(float64) {}
 	}
-	for attempt := 0; attempt < 3; attempt++ {
+	// Prefer the normal release URL. After a transport failure, change route
+	// instead of repeatedly dialing the same unreachable domain. A partial
+	// transfer on the API path should resume on that path.
+	alternate := ""
+	for attempt := 0; ; {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -160,7 +208,9 @@ func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progre
 			break
 		}
 		target := url
-		if accelerate && attempt != 1 {
+		if alternate != "" {
+			target = alternate
+		} else if accelerate && attempt != 1 {
 			target = mirrorBase + url
 		}
 		err := a.transfer(ctx, target, f, offset, progress)
@@ -168,7 +218,8 @@ func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progre
 			return "", ctx.Err()
 		}
 		if err == nil {
-			break
+			attempt = 0
+			continue
 		}
 		if errors.Is(err, ErrIntegrity) {
 			return discard()
@@ -176,13 +227,26 @@ func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progre
 		if !errors.Is(err, errInterrupted) && !(accelerate && attempt < 2) {
 			return "", err
 		}
+		if written, e := f.Seek(0, io.SeekEnd); e == nil && written >= offset+(256<<10) {
+			attempt = 0
+		}
 		if attempt == 2 {
 			return "", err
+		}
+		if target == url && errors.Is(err, errInterrupted) {
+			other, lookup := a.apiDownload(ctx)
+			if errors.Is(lookup, ErrIntegrity) {
+				return discard()
+			}
+			if lookup == nil {
+				alternate = other
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
 		case <-time.After(time.Duration(attempt+1) * 250 * time.Millisecond):
+			attempt++
 		}
 	}
 	if _, e = f.Seek(0, io.SeekStart); e != nil {
@@ -208,36 +272,54 @@ func (a Asset) Fetch(parent context.Context, dir string, accelerate bool, progre
 func (a Asset) transfer(parent context.Context, url string, f *os.File, offset int64, progress func(float64)) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	idle := time.AfterFunc(18*time.Second, cancel)
+	wait := 18 * time.Second
+	if strings.HasPrefix(url, Releases+"/") {
+		wait = 6 * time.Second
+	}
+	idle := time.AfterFunc(wait, cancel)
 	defer idle.Stop()
-	resp, e := request(ctx, url, true, offset)
+	// Bound requests on the fallback route. Long-lived downloads can stall
+	// mid-response even when the API and the CDN both answer promptly.
+	end := a.Size
+	byteRange := ""
+	if strings.HasPrefix(url, repoAPI+"/assets/") && a.Size-offset > 2<<20 {
+		end = offset + (2 << 20)
+		byteRange = fmt.Sprintf("bytes=%d-%d", offset, end-1)
+	} else if offset > 0 {
+		byteRange = fmt.Sprintf("bytes=%d-", offset)
+	}
+	resp, e := request(ctx, url, true, byteRange)
 	if e != nil {
 		return e
 	}
 	defer resp.Body.Close()
+	idle.Reset(18 * time.Second)
 	if resp.StatusCode == 206 {
-		if resp.Header.Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", offset, a.Size-1, a.Size) {
+		if resp.Header.Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", offset, end-1, a.Size) {
 			return ErrIntegrity
 		}
-	} else if offset > 0 {
-		// A server that ignores Range sent a complete file. Never append it.
-		if e = f.Truncate(0); e != nil {
-			return e
+	} else {
+		end = a.Size
+		if offset > 0 {
+			// A server that ignores Range sent a complete file. Never append it.
+			if e = f.Truncate(0); e != nil {
+				return e
+			}
+			if _, e = f.Seek(0, io.SeekStart); e != nil {
+				return e
+			}
+			offset = 0
+			progress(0)
 		}
-		if _, e = f.Seek(0, io.SeekStart); e != nil {
-			return e
-		}
-		offset = 0
-		progress(0)
 	}
-	if resp.ContentLength >= 0 && resp.ContentLength != a.Size-offset {
+	if resp.ContentLength >= 0 && resp.ContentLength != end-offset {
 		return ErrIntegrity
 	}
 	last := offset * 100 / a.Size
 	if offset > 0 {
 		progress(float64(offset) / float64(a.Size))
 	}
-	input := io.LimitReader(resp.Body, a.Size-offset+1)
+	input := io.LimitReader(resp.Body, end-offset+1)
 	buf := make([]byte, 64<<10)
 	for {
 		if ctx.Err() != nil {
@@ -247,7 +329,7 @@ func (a Asset) transfer(parent context.Context, url string, f *os.File, offset i
 		if n > 0 {
 			idle.Reset(18 * time.Second)
 			offset += int64(n)
-			if offset > a.Size {
+			if offset > end {
 				return ErrIntegrity
 			}
 			if _, e = f.Write(buf[:n]); e != nil {
@@ -258,7 +340,7 @@ func (a Asset) transfer(parent context.Context, url string, f *os.File, offset i
 				last = p
 			}
 		}
-		if readErr == io.EOF && offset == a.Size {
+		if readErr == io.EOF && offset == end {
 			return nil
 		}
 		if readErr != nil {
