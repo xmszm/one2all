@@ -21,6 +21,8 @@ func TestConnectionIssuesAreActionable(t *testing.T) {
 	}{
 		{fmt.Errorf("%w: %w", mesh.ErrExchange, context.DeadlineExceeded), "信令超时"},
 		{fmt.Errorf("%w: %w", mesh.ErrExchange, online.ErrOffline), "电脑未上线"},
+		{fmt.Errorf("%w: %w", online.ErrOpenRoute, context.DeadlineExceeded), "信令未连通"},
+		{fmt.Errorf("%w: %w", online.ErrAnswer, context.DeadlineExceeded), "电脑未响应"},
 		{fmt.Errorf("%w: %w", mesh.ErrConnectivity, context.DeadlineExceeded), "直连失败"},
 		{errSSHHandshake, "SSH 未连接"}, {fatalError{errHostMismatch}, "指纹变化"}, {fatalError{errMissingBinding}, "授权不可用"},
 		{mesh.ErrCandidates, "网络地址不可用"}, {online.ErrDenied, "身份校验失败"}, {online.ErrBusy, "信令繁忙"},
@@ -61,5 +63,39 @@ func TestDialV3CanceledAndWrongIdentity(t *testing.T) {
 	}
 	if _, err := dialV3(t.Context(), mesh.Options{LoopbackOnly: true}, online.Direct{}, "unknown"); !errors.Is(err, online.ErrDenied) {
 		t.Fatal(err)
+	}
+}
+
+func TestPeerProbeDoesNotReplaceMonitor(t *testing.T) {
+	n := node{Name: "PC", HostKey: "pin", Hub: online.DefaultHub, P2P: true, V3: true}
+	m := newMonitor(n)
+	m.route.Set(directRoute)
+	m.push(&status.Status{Time: time.Now()})
+	started := make(chan struct{}, 1)
+	stopped := make(chan struct{})
+	test := func(ctx context.Context, target node) error {
+		started <- struct{}{}
+		<-ctx.Done()
+		close(stopped)
+		return ctx.Err()
+	}
+	tt := ui.NewTester(func() { peerProbe(m, test) }, 390, 380)
+	defer tt.Close()
+	tt.Frame()
+	press(t, tt, "测试 P2P 直连")
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("not started")
+	}
+	press(t, tt, "取消测试")
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("not canceled")
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("已取消") || !m.online.Peek() || m.route.Peek() != directRoute || len(tt.OwnedWrites())+len(tt.Untracked()) > 0 {
+		t.Fatal(tt.Texts())
 	}
 }

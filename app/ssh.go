@@ -159,7 +159,7 @@ func dialV3(parent context.Context, opts mesh.Options, d online.Direct, hostID s
 	return opts.Dial(parent, func(wait context.Context, sdp string) (string, error) {
 		select {
 		case <-wait.Done():
-			return "", wait.Err()
+			return "", fmt.Errorf("%w: %w", online.ErrOpenRoute, wait.Err())
 		case result := <-ready:
 			if result.err != nil {
 				return "", result.err
@@ -265,7 +265,7 @@ func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, pee
 		if local, ok := direct.(*pairedLANConn); ok {
 			peerCfg.User = local.user
 		}
-		cl, e := handshake(ctx, direct, n.Hub, &peerCfg, 4*time.Second)
+		cl, e := handshake(ctx, direct, n.Hub, &peerCfg, 8*time.Second)
 		if e == nil {
 			return cl, seen, nil
 		}

@@ -34,6 +34,8 @@ func (e *HandshakeError) Error() string {
 func (e *HandshakeError) Unwrap() error { return e.Err }
 
 var (
+	ErrOpenRoute  = errors.New("信令寻址失败")
+	ErrAnswer     = errors.New("未收到电脑协商响应")
 	ErrBusy       = errors.New("信令繁忙，请稍后重试")
 	ErrPairClosed = errors.New("配对连接已关闭")
 	ErrPeerSave   = errors.New("电脑未能保存授权，请查看电脑终端")
@@ -87,7 +89,10 @@ func (r Route) Verify(challenge string) bool {
 	return e == nil && ed25519.Verify(k, r.message(challenge), sig)
 }
 
-type StatusV3 struct{ Status, Session string }
+type StatusV3 struct {
+	Status, Session string
+	Lease           bool `json:",omitempty"`
+}
 
 // A single bounded, opaque pairing or ICE message. The Hub accepts only
 // fixed steps/counts/directions and never provides an open stream.
@@ -125,6 +130,7 @@ func (c signalClock) now() time.Time { return c.reference.Add(time.Since(c.start
 
 type mailbox struct {
 	clock signalClock
+	lease bool
 	ws    *websocket.Conn
 	route Route
 	key   ed25519.PrivateKey
@@ -215,10 +221,10 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 	if err != nil || addr != c.Hub {
 		return "", ErrInvalid
 	}
-	// A sleeping free host can take about a minute to start. Only wait on
-	// explicit invitation creation and service checks, never on a live P2P dial.
+	// A sleeping free host can take about a minute to start. Allow cold starts for
+	// background host registration and explicit checks, not in-flight offers.
 	timeout := 10 * time.Second
-	if role == "invite" || role == "check" {
+	if role == "invite" || role == "check" || role == "host" {
 		timeout = 75 * time.Second
 	}
 	setup, stop := context.WithTimeout(ctx, timeout)
@@ -272,6 +278,7 @@ func (c Client) openV3(ctx context.Context, m *mailbox, role string) (string, er
 	default:
 		return "", ErrDenied
 	}
+	m.lease = role == "host" && reply.Lease
 	if role == "offer" && !nonceOK(reply.Session) {
 		return "", ErrInvalid
 	}
@@ -312,7 +319,7 @@ func (d Direct) PrepareOffer(parent context.Context, hostID string) (func(contex
 	m := newMailbox([]byte(b.Secret), "signal", true)
 	session, err := d.openV3(parent, m, "offer")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("%w: %w", ErrOpenRoute, err)
 	}
 	var used atomic.Bool
 	return func(ctx context.Context, sdp string) (string, error) {
@@ -336,7 +343,7 @@ func (d Direct) PrepareOffer(parent context.Context, hostID string) (func(contex
 		var reply Envelope
 		var answer Signal
 		if err = wsjson.Read(ctx, m.ws, &reply); err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: %w", ErrAnswer, err)
 		}
 		if reply.Step != "answer" || reply.ID != offer.ID || m.unseal(reply, &answer) != nil || !reg.validAt(answer, &offer, m.clock.now()) {
 			return "", ErrDenied
@@ -372,26 +379,10 @@ func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 	reg := Registration{g, m.route.Session}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	// An interrupted network can leave an idle TCP socket half open even
-	// after the server has dropped the registration. Detect this on both ends.
-	go func() {
-		tick := time.NewTicker(35 * time.Second)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				ping, stop := context.WithTimeout(ctx, 8*time.Second)
-				err := m.ws.Ping(ping)
-				stop()
-				if err != nil {
-					m.close()
-					return
-				}
-			}
-		}
-	}()
+	// Old hubs support WebSocket control pings only. An upgraded hub also
+	// confirms that this socket still owns this exact route and session.
+	acks := make(chan string, 1)
+	go m.watchRegistration(ctx, acks, 35*time.Second)
 	used := map[string]int64{}
 	slots := make(chan struct{}, 8)
 	for {
@@ -399,6 +390,13 @@ func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 		var offer Signal
 		if err := wsjson.Read(ctx, m.ws, &e); err != nil {
 			return err
+		}
+		if m.lease && e.Step == "registered" && nonceOK(e.ID) && len(e.Data) == 0 {
+			select {
+			case acks <- e.ID:
+			default:
+			}
+			continue
 		}
 		if e.Step != "offer" || !nonceOK(e.ID) || m.unseal(e, &offer) != nil || offer.ID != e.ID || !reg.validAt(offer, nil, m.clock.now()) {
 			continue
@@ -440,5 +438,43 @@ func (d Direct) Register(parent context.Context, answer AnswerFunc) error {
 				return wsjson.Write(setup, m.ws, msg)
 			})
 		}()
+	}
+}
+
+func (m *mailbox) watchRegistration(ctx context.Context, acks <-chan string, interval time.Duration) {
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		wait, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := m.checkRegistration(wait, acks)
+		cancel()
+		if err != nil {
+			m.close()
+			return
+		}
+	}
+}
+func (m *mailbox) checkRegistration(ctx context.Context, acks <-chan string) error {
+	if !m.lease {
+		return m.ws.Ping(ctx)
+	}
+	id := Nonce()
+	if err := wsjson.Write(ctx, m.ws, Envelope{Step: "registration", ID: id}); err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case got := <-acks:
+			if got == id {
+				return nil
+			}
+		}
 	}
 }

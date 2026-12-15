@@ -40,7 +40,8 @@ one2all 是给自己管理的电脑使用的远程终端，非多用户隔离服
 ## Android 更新
 
 - v0.5.2 起 Android 应用 ID 为 `io.github.xmszm.one2all`，发布签名证书 SHA-256 是 `d0c9fb09ed540baaf0fb7497ec67275fddcb3b4ee93223907a226ddfafe69027`。可用 Android SDK 的 `apksigner verify --print-certs` 核对。旧版使用不同包名和证书；重新配对不会自动撤销旧公钥。
-- 仅在用户手动检查或开启启动检查时请求 GitHub。检查不发送设备列表、终端内容或密钥。GitHub 能看到来源网络地址。查询失败时使用同仓库 `updates/android-one2all.json` 作为备用索引（旧包仍使用 `updates/android.json`）。
+- 仅在用户手动检查或开启启动检查时请求 GitHub。检查不发送设备列表、终端内容或密钥。GitHub 能看到来源网络地址。查询缓慢或失败时并行尝试同仓库 Raw、项目 GitHub Pages 的 `updates/android-one2all.json` 备用索引（旧包仍使用 `updates/android.json`）。
 - v0.8.0 恢复用户主动发起的应用内更新及 `REQUEST_INSTALL_PACKAGES` 声明。只按固定 GitHub 仓库、合法版本号和预期文件名下载，限制 HTTPS 资产跳转，校验大小、SHA-256、包名、versionName、递增的 versionCode 和当前安装包签名。用户再次点安装后才交给 Android 的授权设置或系统安装界面，不静默安装。v0.5.1～v0.7.3 只有检查和打开发布页功能。
+- 从 v0.8.4 起，Android「下载加速」和电脑 `update --accelerated` 可选使用 `gh-proxy.com`。默认不经过第三方；开启后第三方可见下载 IP、公开文件名及范围请求，不接收授权信息。安装包与摘要分开获取；版本和摘要只取自本项目 GitHub API、Raw 或 Pages，不信任第三方自报摘要。断点续传检查响应区间和总大小，整包摘要不符就删除；手机还要校验包名、版本与签名。镜像仅传公开版本包，不用于信令、终端或首次安装脚本。
 - 电脑 `one2all update` 的完整性校验依赖 GitHub HTTPS、Release 元数据或仓库索引提供的 SHA-256，并非独立代码签名。只使用自己的普通用户账号在可信路径中更新。只读检查用 `update --check`，安装需要手动确认；不会停止节点或自动修改登录项。
 - 如果手机提示高风险，请停止安装，记录系统版本、提示出现的位置、完整告警和文件 SHA-256，不要关闭安全检查。不要卸载旧版来绕过告警或签名不匹配；这会丢失本机密钥。v0.5.2 起 GitHub APK 使用独立发布签名，开发者身份验证与应用风险检测是两回事。文件哈希一致只能确认文件相同，不能证明文件安全。

@@ -24,7 +24,7 @@ func TestExchangeHasIndependentBudget(t *testing.T) {
 	sentinel := errors.New("simulated signaling failure")
 	_, e := (Options{LoopbackOnly: true}).Dial(t.Context(), func(ctx context.Context, _ string) (string, error) {
 		d, ok := ctx.Deadline()
-		if !ok || time.Until(d) < 12*time.Second || time.Until(d) > 15*time.Second {
+		if !ok || time.Until(d) < exchangeTimeout-time.Second || time.Until(d) > exchangeTimeout {
 			t.Fatal("signaling budget swallowed by gathering")
 		}
 		return "", sentinel

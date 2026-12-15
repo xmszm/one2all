@@ -8,7 +8,7 @@
 
 用 Android 手机接回自己电脑上正在运行的终端。出门前在工作站启动构建，之后从手机查看输出、切换会话，或者只看一眼 CPU 和内存。**不传桌面画面，也不需要在电脑上预装 SSH 服务。**
 
-[下载 Android APK（v0.8.3 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.8.3/io.github.xmszm.one2all-0.8.3-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.8.3) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.8.3) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
+[下载 Android APK（v0.8.4 · ARM64）](https://github.com/xmszm/one2all/releases/download/v0.8.4/io.github.xmszm.one2all-0.8.4-android-arm64.apk) · [安卓发布页及校验文件](https://github.com/xmszm/one2all/releases/tag/v0.8.4) · [电脑端与 Hub](https://github.com/xmszm/one2all/releases/tag/v0.8.4) · [自建 Hub](hub/README.md) · [安全说明](SECURITY.md) · [MIT](LICENSE)
 
 <p align="center">
   <img width="31%" src="docs/images/devices.png" alt="设备列表与上次会话">
@@ -16,15 +16,17 @@
   <img width="31%" src="docs/images/monitor.png" alt="工作站 CPU 趋势和资源详情">
 </p>
 
-界面由 MyGo 原生 UI 渲染，截图使用演示数据。手机端、电脑节点、Hub 和安装脚本统一为 **v0.8.3 预览版**，APK 使用 one2all 独立发布签名，非商店发行版。
+界面由 MyGo 原生 UI 渲染，截图使用演示数据。手机端、电脑节点、Hub 和安装脚本统一为 **v0.8.4 预览版**，APK 使用 one2all 独立发布签名，非商店发行版。
 
 ## 安卓升级
 
-**v0.8.3 沿用 v0.5.2 起的包名和签名，可从 v0.6.x、v0.7.0～v0.8.2 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.8.3 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
+**v0.8.4 沿用 v0.5.2 起的包名和签名，可从 v0.6.x、v0.7.0～v0.8.3 覆盖升级，不覆盖 v0.5.1 及更早的旧包。** 旧局域网记录保留。此前使用 MQTT 的电脑需在旧版执行 `one2all mqtt off` 并撤销服务商凭据，保存工作、用旧程序关闭自启和停止旧节点，再用 v0.8.4 重新邀请。新程序不读取旧账号，也不自动删除旧配置或停止原进程。
 
 如果手机出现高风险告警，请暂停安装，不要关闭安全检查，也不要卸载旧版。详情见 [安全说明](SECURITY.md)。
 
 从 v0.7.3 或更早的同包名版本首次升级，请在上方下载 APK 覆盖安装。自 v0.8.0 起，进入 **设置 → 版本更新** 即检查，只显示可用新版本的变化，不再跳转网页。点「下载更新」下载至应用私有缓存，核验通过后点「安装更新」，由 Android 系统提示安装。系统可能要求授权此来源；请先核实来源和风险提示，不要关闭安全检查。启动时检查默认关闭，开启后每天最多自动检查一次，不自动下载。默认接收预览版。
+
+**GitHub 下载慢？** v0.8.4 起可在更新页面打开「下载加速」。默认关闭，开启后优先从第三方 [gh-proxy.com](https://gh-proxy.com/docs/github-accelerator) 获取公开安装包，网络错误时尝试 GitHub；不会用它获取可信摘要、执行脚本或传递配对数据。镜像不保证可用或更快。下载中断可重试，应用私有缓存中的未完成部分保留约一天，按版本文件的 SHA-256 识别。电脑更新支持 `one2all update --accelerated`，同次下载可以续传。首装引导和旧客户端仍走原来的渠道。
 
 **跨网使用 Signal v3**：免账号，不需要用户名、密码、Token 或填写 IP。`mqtt.xmszm.top` 仅是保留的域名，协议是 WSS 443。可以在「设置 → 信令服务 → 内置信令 → 测试内置信令」验证实际 WebSocket 握手，不会创建邀请或授权设备。也可以用局域网或[自建 Signal v3](hub/README.md)。设置 → 信令服务可切换自定义 HTTPS 地址；普通用户无需改设置。没有数据中继。
 
@@ -33,7 +35,7 @@
 ## 第一次连接
 
 1. 在 Android 8.0 或更高版本的 ARM64 手机上安装 APK。「电脑 → 添加电脑」默认跨网络，点击「生成在线邀请」。只需要同一 Wi-Fi 时可选「局域网」，不依赖信令。
-2. 新电脑选 **Windows** 或 **Mac / Linux** → **复制一键安装并配对**。在普通用户的 CMD / PowerShell（76 字符）或 Linux / macOS 交互终端（65 字符）粘贴。长度按内置跨网邀请计算。无需预装 one2all、Git、Go 或 SSH。命令运行 GitHub Pages 的[版本化脚本](pages/5/)，检测架构并校验程序 SHA-256。若要先校验脚本本身，选 **复制双重校验命令**。
+2. 新电脑选 **Windows** 或 **Mac / Linux** → **复制一键安装并配对**。在普通用户的 CMD / PowerShell（76 字符）或 Linux / macOS 交互终端（65 字符）粘贴。长度按内置跨网邀请计算。无需预装 one2all、Git、Go 或 SSH。命令运行 GitHub Pages 的[版本化脚本](pages/6/)，检测架构并校验程序 SHA-256。若要先校验脚本本身，选 **复制双重校验命令**。
 3. **电脑已安装**：直接执行 `one2all <六位短码>`（不用输入尖括号，也不需要写 `pair`），或在手机点「复制短命令」。核对手机指纹后输入 `yes` 授权并登录自启，或输入 `manual` 不新增自启。内置信令还可用 `one2all pair` 交互输入自己手机的短码，提交即授权并设置登录自启。不要使用别人发来的短码。自定义信令请复制带地址的完整命令；旧版 `o2p3:` 邀请仍需双端确认。
 4. 配对完成后电脑可后台运行，以后从手机点电脑直接连接。已有 v3 授权无需重新配对。跨网打洞受网络策略影响，不提供中继。
 
@@ -41,7 +43,9 @@
 
 **Windows 提示旧节点正在运行？** v0.8.1 起跨网配对会核对本机身份、端口、当前用户、进程路径和看门狗关系。对于由旧版 `one2all.exe` 按默认设置启动的早期节点，会显示旧路径并要求输入 `upgrade`。请先保存工作：切换会终止旧终端，无法迁移运行中的任务。回车取消，不会停止旧进程。确认切换后仍须完成配对授权，取得有效授权后才实际切换。保留主机密钥和已有局域网授权；匹配的默认登录启动项在成功后指向新版。未知服务、非默认参数及旧 MQTT 节点不自动接管。若命令仍指向旧目录，用 `Get-Command one2all` 查看路径并改用新版完整路径。
 
-**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.8.3)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **复制短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+**电脑不能访问 GitHub？** 在其他设备下载对应的 [电脑端和 SHA256SUMS.txt](https://github.com/xmszm/one2all/releases/tag/v0.8.4)，核对哈希后复制到目标电脑，重命名为 `one2all.exe` 或 `one2all`，Unix 上执行 `chmod u+x one2all`。手机点 **复制短命令**。如果没有配置 PATH，把开头的 `one2all` 改为 `.\one2all.exe`（PowerShell）或 `./one2all`（Unix）。局域网配对和连接本身不经过 GitHub，也不依赖 Hub。
+
+**怎么确认跨网是否连通？** 点设备右侧「监控 → 测试 P2P 直连」。测试单独走信令协商和 SSH 握手，不发送命令、不打开终端、不复用局域网连接池。想确认蜂窝网络下的打洞效果，请关闭手机 Wi-Fi 后测试。同一 Wi-Fi 测试即使通过，WebRTC 仍可能选用局域网内的直连地址。
 
 **已配对但不能使用终端？** 不要重复配对或撤销授权。点设备右侧「监控」查看原因。电脑未上线时检查节点运行状态及双方信令地址；信令超时时先同步手机和电脑系统时间，再在设置中测试信令。请确认实际运行的节点也已更新。已完成协商但直连失败时，检查两端网络是否允许 UDP，或在可信 Wi-Fi 另行添加局域网授权。指纹改变或授权校验失败时停止重连并核实身份。仅有设备记录、已保存授权或 HTTPS 可达，都不等于 SSH 已连通。
 
@@ -68,7 +72,7 @@
 
 | 组件 | 平台 | Release 文件 |
 |---|---|---|
-| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.8.3-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.8.3) |
+| 手机端 | Android ARM64 | [io.github.xmszm.one2all-0.8.4-android-arm64.apk](https://github.com/xmszm/one2all/releases/tag/v0.8.4) |
 | 电脑端 | Windows、Linux、macOS | `one2all-系统-架构`，Windows 带 `.exe`，macOS 的系统名为 `darwin` |
 | Hub | Linux、Windows | `one2all-hub-系统-架构`，Windows 带 `.exe` |
 
@@ -76,8 +80,8 @@
 
 安装脚本使用当前用户目录，不修改系统 PATH。当前版本可执行文件位置：
 
-- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.8.3\one2all.exe`
-- macOS / Linux：`~/.local/share/one2all/v0.8.3/one2all`
+- Windows：`$env:LOCALAPPDATA\Programs\one2all\v0.8.4\one2all.exe`
+- macOS / Linux：`~/.local/share/one2all/v0.8.4/one2all`
 
 以下示例假设已把可执行文件所在目录加入 PATH，否则请使用完整路径。**管理现有节点时使用启动它的那份程序。**
 
@@ -85,6 +89,7 @@
 one2all version          查看当前执行的程序版本
 one2all update --check   只检查 GitHub 最新电脑端（含预览版）
 one2all update           手动确认、下载校验并更新，不强制结束会话
+one2all update --accelerated   仅本次优先通过第三方下载公开节点包
 one2all info             查看配置目录和主机指纹
 one2all key list         查看允许的手机公钥
 one2all status           打印当前电脑资源数据

@@ -22,9 +22,10 @@ const (
 	PublicSTUN = "stun:stun.cloudflare.com:3478"
 	// Both peers collect candidates; a WSS round trip must not consume
 	// the time needed for ICE checks and DTLS after the answer arrives.
-	gatherTimeout  = 4 * time.Second
-	connectTimeout = 9 * time.Second
-	Timeout        = gatherTimeout + online.SignalLifetime + connectTimeout
+	gatherTimeout   = 4 * time.Second
+	connectTimeout  = 12 * time.Second
+	exchangeTimeout = online.SignalLifetime + 8*time.Second
+	Timeout         = gatherTimeout + exchangeTimeout + connectTimeout
 )
 
 var ErrCandidates = errors.New("无法获取直连地址")
@@ -175,7 +176,7 @@ func (o Options) Dial(parent context.Context, exchange Exchange) (net.Conn, erro
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCandidates, err)
 	}
-	signalCtx, end := context.WithTimeout(ctx, online.SignalLifetime)
+	signalCtx, end := context.WithTimeout(ctx, exchangeTimeout)
 	answer, err := exchange(signalCtx, string(offer))
 	end()
 	if err != nil {

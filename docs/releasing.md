@@ -6,7 +6,7 @@
 2. 使用 Python 3.10+、Go 1.27.5 和 Android 工具链。在项目根目录执行 `python scripts/package.py nodes`。它交叉编译电脑端和 Hub，填充三个安装器中的二进制 SHA-256，并把两个已填充的电脑安装器复制到 `bootstrap/`。检查 SHA-256 后先提交并推送 `bootstrap/`，按下文发布新版短入口，再运行 `python scripts/package.py android-metadata vX.Y.Z`，生成 `app/release_gen.go`。脚本固定 `bootstrap/` 所在的完整提交并逐字节比对；同时检查当前 Pages 包装脚本是否原样嵌入对应的安装器。记得同步 `hub/README.md` 命令中的安装脚本 SHA-256。**源文件是模板，不要把未经填充的模板当作安装包。**
 3. 运行四模块 `go test ./...`、`go vet ./...` 及 `app` 的 `go tool mygo vet .`。从 `app` 运行 `go tool mygo doctor`。执行 `python scripts/package.py android-release`，生成 APK、第三方声明和 `SHA256SUMS.txt`。使用空的 `dist/vX.Y.Z/` 起步；核对只包含本版文件。
 4. 提交源码和生成的 `app/release_gen.go`。创建并推送标签，先创建草稿 Release，上传校验清单、声明、三份脚本、APK、六个电脑端和四个 Hub 包。核对资产哈希再发布。不要覆盖已发布的二进制文件；签名、编译器、源码或包发生变化时发新版本。
-5. 发布后执行 `python scripts/package.py index preview`（正式版改用 `index stable`），提交并推送 `updates/android-one2all.json` 和 `updates/nodes.json`。该文件只用于 GitHub API 限流或网络错误时的备用检查，必须与公开 Release 的标签、预览状态和 APK 哈希一致。
+5. 发布后执行 `python scripts/package.py index preview`（正式版改用 `index stable`），提交并推送 `updates/android-one2all.json`、`updates/nodes.json` 和同内容的 `pages/updates/`，再执行 `git subtree push --prefix=pages origin gh-pages` 并核对两个公开索引。这些索引用于 GitHub API 限流、响应慢或网络错误时的备用检查，必须与公开 Release 的标签、预览状态和 APK 哈希一致。
 6. 从公开下载链接重新验证校验值。使用非特权测试账号测试安装、拒绝授权、配对和撤权，不得对现有用户会话做破坏性验证。
 
 Android 源码在 `app/mygo.json` 的 `android.identifier` 固定为 `io.github.xmszm.one2all`。根级 `identifier` 不决定此时的 Android 包名。隔离实验包使用 `io.github.xmszm.one2all.meshpreview`。

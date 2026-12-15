@@ -9,20 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
+	"one2all/core/distribution"
 	"one2all/core/version"
 )
-
-const releaseAPI = "https://api.github.com/repos/xmszm/one2all/releases?per_page=50"
-const nodeIndex = "https://raw.githubusercontent.com/xmszm/one2all/master/updates/nodes.json"
 
 var releasePattern = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$`)
 
@@ -80,40 +76,20 @@ func latestNode(items []nodeRelease) (string, nodeAsset, error) {
 	}
 	return best, asset, nil
 }
-func fetchRelease(ctx context.Context, url string, asset bool) (io.ReadCloser, error) {
-	client := http.Client{CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if asset && len(via) <= 4 && r.URL.Scheme == "https" && r.URL.User == nil && (r.URL.Host == "release-assets.githubusercontent.com" || r.URL.Host == "objects.githubusercontent.com") {
-			return nil
+func nodeMetadata() (string, nodeAsset, error) {
+	type candidate struct {
+		tag   string
+		asset nodeAsset
+	}
+	c, err := distribution.Metadata(context.Background(), "nodes.json", func(data []byte) (candidate, error) {
+		var items []nodeRelease
+		if json.Unmarshal(data, &items) != nil {
+			return candidate{}, errors.New("更新索引无效")
 		}
-		return http.ErrUseLastResponse
-	}}
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, errors.New("无法连接 GitHub")
-	}
-	if resp.StatusCode != 200 {
-		resp.Body.Close()
-		return nil, fmt.Errorf("获取更新失败 (HTTP %d)", resp.StatusCode)
-	}
-	return resp.Body, nil
-}
-func nodeMetadata(url string) (string, nodeAsset, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-	defer cancel()
-	r, err := fetchRelease(ctx, url, false)
-	if err != nil {
-		return "", nodeAsset{}, err
-	}
-	defer r.Close()
-	var items []nodeRelease
-	if json.NewDecoder(io.LimitReader(r, 4<<20)).Decode(&items) != nil {
-		return "", nodeAsset{}, errors.New("更新索引无效")
-	}
-	return latestNode(items)
+		tag, a, e := latestNode(items)
+		return candidate{tag, a}, e
+	})
+	return c.tag, c.asset, err
 }
 
 // Only replace an explicitly confirmed, idle executable. Leave the previous
@@ -184,13 +160,11 @@ func nodeActive() bool {
 	return nodeRunning(2222)
 }
 func runUpdate(args []string) error {
-	if len(args) > 1 || len(args) == 1 && args[0] != "--check" {
-		return errors.New("用法：one2all update [--check]")
+	accelerate := len(args) == 1 && args[0] == "--accelerated"
+	if len(args) > 1 || len(args) == 1 && !accelerate && args[0] != "--check" {
+		return errors.New("用法：one2all update [--check|--accelerated]")
 	}
-	tag, a, e := nodeMetadata(releaseAPI)
-	if e != nil {
-		tag, a, e = nodeMetadata(nodeIndex)
-	}
+	tag, a, e := nodeMetadata()
 	if e != nil {
 		return e
 	}
@@ -199,7 +173,7 @@ func runUpdate(args []string) error {
 		return nil
 	}
 	fmt.Printf("one2all %s → %s (%s，含预览版)\n", version.Tag, tag, a.Name)
-	if len(args) != 0 {
+	if len(args) != 0 && !accelerate {
 		return nil
 	}
 	if nodeActive() {
@@ -219,14 +193,25 @@ func runUpdate(args []string) error {
 	if versioned {
 		path = filepath.Join(filepath.Dir(filepath.Dir(path)), tag, filepath.Base(path))
 	}
+	if accelerate {
+		fmt.Println("使用第三方 gh-proxy.com 下载公开安装包，按 GitHub 官方摘要核验。")
+	}
 	fmt.Printf("安装到 %s，保留旧版，不自动重启。输入 yes 继续：", path)
 	line, e := bufio.NewReader(os.Stdin).ReadString('\n')
 	if e != nil || strings.TrimSpace(line) != "yes" {
 		return errors.New("更新已取消")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	r, e := fetchRelease(ctx, "https://github.com/xmszm/one2all/releases/download/"+tag+"/"+a.Name, true)
+	dir, e := os.MkdirTemp("", "one2all-update-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(dir)
+	asset := distribution.Asset{Tag: tag, Name: a.Name, Digest: strings.TrimPrefix(a.Digest, "sha256:"), Size: a.Size}
+	file, e := asset.Fetch(context.Background(), dir, accelerate, nil)
+	if e != nil {
+		return e
+	}
+	r, e := os.Open(file)
 	if e != nil {
 		return e
 	}

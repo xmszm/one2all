@@ -1,7 +1,7 @@
 {
   "name": "one2all",
   "identifier": "com.example.app",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "icon": "resources/icon.png",
   "out": "build",
   "ios": { "minimumSystemVersion": "17.0" },

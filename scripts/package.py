@@ -4,7 +4,7 @@ import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 import quick_install
 
-quick_revision = '5'
+quick_revision = '6'
 root = Path(__file__).resolve().parents[1]
 config = json.loads((root/'app/mygo.json').read_text(encoding='utf8'))
 version = config['version']
@@ -116,10 +116,18 @@ def index(preview):
         if entry['tag_name']==tag:
             if entry!=item:
                 sys.exit('This tag is already indexed with different metadata')
-            return
+            break
+    else:
+        rows = [item]+rows
     path.parent.mkdir(exist_ok=True)
     (root/'updates/nodes.json').write_text(json.dumps([node_item],indent=2)+'\n',encoding='utf8',newline='\n')
-    path.write_text(json.dumps([item]+rows,indent=2,ensure_ascii=False)+'\n',encoding='utf8',newline='\n')
+    path.write_text(json.dumps(rows,indent=2,ensure_ascii=False)+'\n',encoding='utf8',newline='\n')
+
+    # Publish only public, verified metadata to the Pages subtree, not binaries.
+    public = root/'pages/updates'
+    public.mkdir(parents=True, exist_ok=True)
+    for file in (path, root/'updates/nodes.json'):
+        shutil.copyfile(file,public/file.name)
 
 def signed_android():
     check_version()

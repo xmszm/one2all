@@ -29,7 +29,7 @@ type clientPool struct {
 	connect func(context.Context, node, string, ssh.Signer) (*ssh.Client, string, error)
 }
 
-const dialLimit = 42 * time.Second
+const dialLimit = 56 * time.Second
 
 var connections = clientPool{connect: dial}
 

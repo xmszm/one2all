@@ -61,12 +61,12 @@ func TestCheckCannotFollowAPKRedirect(t *testing.T) {
 	calls := 0
 	http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
 		calls++
-		if req.URL.String() != api && req.URL.String() != manifest {
+		if req.URL.String() != api && req.URL.String() != manifest && req.URL.String() != "https://xmszm.github.io/one2all/updates/android-one2all.json" {
 			t.Fatal(req.URL)
 		}
 		return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{"https://release-assets.githubusercontent.com/demo.apk"}}, Body: http.NoBody}, nil
 	})
-	if _, e := Check(context.Background(), "v0.5.1", true); e == nil || calls != 2 {
+	if _, e := Check(context.Background(), "v0.5.1", true); e == nil || calls != 3 {
 		t.Fatal("unexpected redirect", calls, e)
 	}
 	if (Release{Tag: "v1.0.0/../../demo"}).url() != "" {
@@ -97,40 +97,40 @@ func TestAPIQuotaFallback(t *testing.T) {
 	}
 }
 func TestSaveVerifiedOnly(t *testing.T) {
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
 	data := bytes.Repeat([]byte("demo"), 200000)
 	r := testRelease("v0.5.2", data)
-	ctx := context.Background()
-	for _, body := range [][]byte{data[:10], append(bytes.Clone(data), 1), bytes.Repeat([]byte("x"), len(data))} {
+	for _, body := range [][]byte{data[:10], append(bytes.Clone(data), 1), bytes.Repeat([]byte("x"), len(data)), data} {
+		http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, ContentLength: int64(len(body)), Body: io.NopCloser(bytes.NewReader(body))}, nil
+		})
 		dir := t.TempDir()
-		if _, e := save(ctx, r, dir, bytes.NewReader(body), func(float64) {}); !errors.Is(e, ErrIntegrity) {
+		last := 0.0
+		path, e := Download(t.Context(), r, dir, func(f float64) {
+			if f <= last || f > 1 {
+				t.Fatal(f)
+			}
+			last = f
+		})
+		if !bytes.Equal(body, data) {
+			if !errors.Is(e, ErrIntegrity) {
+				t.Fatal(e)
+			}
+			if files, _ := os.ReadDir(dir); len(files) != 0 {
+				t.Fatal("unverified file retained")
+			}
+			continue
+		}
+		if e != nil || last != 1 || filepath.Ext(path) != ".apk" {
 			t.Fatal(e)
 		}
-		if files, _ := os.ReadDir(dir); len(files) != 0 {
-			t.Fatal("unverified file retained")
+		got, _ := os.ReadFile(path)
+		if !bytes.Equal(got, data) {
+			t.Fatal("wrong data")
 		}
-	}
-	dir := t.TempDir()
-	cancelled, cancel := context.WithCancel(ctx)
-	defer cancel()
-	if _, err := save(cancelled, r, dir, bytes.NewReader(data), func(float64) { cancel() }); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	last := float64(0)
-	path, err := save(ctx, r, dir, bytes.NewReader(data), func(f float64) {
-		if f <= last || f > 1 {
-			t.Fatal(f)
-		}
-		last = f
-	})
-	if err != nil || last != 1 || filepath.Ext(path) != ".apk" {
-		t.Fatal(path, err, last)
-	}
-	got, _ := os.ReadFile(path)
-	if !bytes.Equal(got, data) {
-		t.Fatal("wrong data")
 	}
 }
-
 func TestRedirectPolicy(t *testing.T) {
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()

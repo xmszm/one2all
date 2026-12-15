@@ -14,7 +14,7 @@ const usage = `one2all — 电脑上的针
 
 用法:
   one2all version                             显示版本
-  one2all update [--check]                    检查更新，确认后升级，不重启节点
+  one2all update [--check|--accelerated]      检查、更新或使用备用下载线路
   one2all node [-listen :2222] [-shell 路径]   运行针（SSH 服务 + 探针 + 会话保持）
   one2all <6 位短码>                          直接配对，核对手机指纹后确认一次
   one2all pair                                可选：交互输入自己手机的短码，授权并登录自启

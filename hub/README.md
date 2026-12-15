@@ -14,6 +14,8 @@ Render 边缘终止 TLS，平台内部按 `PORT` 转发到 `-render` 模式的 H
 
 免费额度按工作区共享，每月 750 实例小时；连续 15 分钟无入站流量可休眠，首次唤醒约一分钟。冷启动可能超过客户端握手时限，请先打开健康检查，待返回后重试。出站带宽和构建分钟另计，绑定支付方式时超出额度可能收费；不接受费用时请核对工作区计费和限额。Hobby 包含的自定义域名数量有限。免费计划不适合作为有可用性承诺的生产服务。
 
+**已有实例升级**：在 Render 控制台确认分支为 `master` 后，选择 Manual Deploy → Deploy latest commit。默认模板关闭自动部署。部署后检查 `/one2all/healthz` 的 `X-One2all-Version` 响应头。v0.8.4 起 Hub 和电脑同时更新后，电脑定期通过原有 WSS 连接确认注册仍有效。只回送一次性检查 ID，不接受额外载荷，不转发给手机。旧服务仍使用控制帧 Ping；不承诺免费实例永不休眠。服务重启会丢失内存登记，既有直连不依赖它，电脑自动重新登记。
+
 官方说明：[免费限制](https://render.com/docs/free) · [WebSocket](https://render.com/docs/websocket) · [自定义域名](https://render.com/docs/custom-domains) · [子域 DNS](https://render.com/docs/configure-other-dns)。
 
 ## Linux 一键安装
@@ -26,7 +28,7 @@ Render 边缘终止 TLS，平台内部按 `PORT` 转发到 `-render` 模式的 H
 下面命令适用于默认域名的维护者。自建请把 `--domain mqtt.xmszm.top` 替换为自己的域名。可以追加 `--check` 仅验证下载。脚本不会改 DNS、防火墙或现有网站，不覆盖已安装服务。请先审阅 [脚本源码](../scripts/install-hub.sh)，实际下载的是 Release 中填入二进制摘要的文件。
 
 ```sh
-( set -eu; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/xmszm/one2all/releases/download/v0.8.3/install-hub.sh -o "$f"; printf '%s  %s\n' '1a69922ace5050321b0b9cad459d120bb42b24afd085c92aea7f09325c4eb492' "$f" | sha256sum -c -; sudo sh "$f" --domain mqtt.xmszm.top --accept-tos )
+( set -eu; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/xmszm/one2all/releases/download/v0.8.4/install-hub.sh -o "$f"; printf '%s  %s\n' '53bbc8ee97191337aa7cb433ea476c9986214cc117fa681bebe154fbe1cec7ff' "$f" | sha256sum -c -; sudo sh "$f" --domain mqtt.xmszm.top --accept-tos )
 ```
 
 已有代理示例（Caddy，替换域名）：
@@ -52,6 +54,6 @@ curl -fsS https://mqtt.xmszm.top/one2all/healthz
 
 - 更换主机但保留域名：在新主机部署相同协议并做好 TLS，切换 DNS；旧登记和未用邀请不迁移。节点重新登记后可用，已建立的直连不经过服务。
 - 更换域名：电脑执行 `one2all signal use https://新域名`，手机保存相同默认地址，再长按对应电脑 → **改用当前信令**。双方保留原 v3 密钥。仅改手机默认服务不会自动迁移任何旧电脑。
-- 重启服务会清空等待中的邀请和在线登记；不会撤销设备授权。卸载时先 `sudo systemctl disable --now one2all-hub`，再按需清理单元文件 `/etc/systemd/system/one2all-hub.service` 及程序 `/usr/local/lib/one2all/v0.8.3/one2all-hub`，运行 `sudo systemctl daemon-reload`。妥善保管证书私钥。
+- 重启服务会清空等待中的邀请和在线登记；不会撤销设备授权。卸载时先 `sudo systemctl disable --now one2all-hub`，再按需清理单元文件 `/etc/systemd/system/one2all-hub.service` 及程序 `/usr/local/lib/one2all/v0.8.4/one2all-hub`，运行 `sudo systemctl daemon-reload`。妥善保管证书私钥。
 
 详见[协议与验收](../docs/mesh-preview.md)和[撤权说明](../SECURITY.md)。

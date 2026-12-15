@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"one2all/core/mesh"
 	"one2all/core/online"
 	"one2all/core/version"
 
@@ -194,6 +195,9 @@ func (srv *server) handleConn(nc net.Conn) {
 	nc.SetDeadline(time.Now().Add(12 * time.Second))
 	sc, chans, reqs, err := ssh.NewServerConn(nc, srv.cfg)
 	if err != nil {
+		if nc.RemoteAddr().Network() == mesh.Network {
+			log.Printf("P2P 通道已建立，SSH 认证未完成（%T）", err)
+		}
 		return
 	}
 	nc.SetDeadline(time.Time{})

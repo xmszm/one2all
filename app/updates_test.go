@@ -150,7 +150,7 @@ func TestUpToDateHasNoNotesOrLinks(t *testing.T) {
 	}
 }
 
-func TestCancelDoesNotStartInstaller(t *testing.T) {
+func TestInvalidDownloadDoesNotStartInstaller(t *testing.T) {
 	a, tt := screen(t)
 	defer tt.Close()
 	ins := &fakeInstaller{}
@@ -163,5 +163,20 @@ func TestCancelDoesNotStartInstaller(t *testing.T) {
 	waitUpdate(t, tt, u)
 	if ins.calls != 0 || u.path.Peek() != "" || !tt.HasText("下载更新") || len(tt.OpenedURLs()) != 0 {
 		t.Fatal(tt.Texts())
+	}
+}
+
+func TestAccelerationIsOptIn(t *testing.T) {
+	a, tt := screen(t)
+	defer tt.Close()
+	press(t, tt, "设置")
+	press(t, tt, "版本更新")
+	u := a.updates
+	if u.accelerate.Peek() || u.prefs.Accelerate || !tt.HasText("gh-proxy.com") {
+		t.Fatal("missing mirror disclosure", tt.Texts())
+	}
+	press(t, tt, "下载加速")
+	if !u.accelerate.Peek() || !u.prefs.Accelerate || len(tt.OpenedURLs()) != 0 || u.busy.Peek() {
+		t.Fatal("preference not saved or unrequested download")
 	}
 }

@@ -77,6 +77,9 @@ func detailHeader(m *monitor) {
 		ui.Show(func() bool { return m.latency.Get() != "" }, func() { infoRow("SSH 往返", m.latency.Get) })
 		if m.node().Hub != "" {
 			infoRow("信令", func() string { return m.node().Hub })
+			if m.node().V3 {
+				peerProbe(m, checkPeer)
+			}
 			infoRow("监控线路", func() string {
 				if v := m.route.Get(); v != "" {
 					return v

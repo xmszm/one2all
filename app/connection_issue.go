@@ -29,6 +29,10 @@ func connectionIssue(err error) (string, string) {
 		return "电脑未上线", "信令未找到已授权的电脑。请检查电脑节点是否正在运行、两端信令地址是否一致。"
 	case errors.Is(err, online.ErrBusy):
 		return "信令繁忙", "信令服务繁忙，正在自动重试。"
+	case errors.Is(err, online.ErrOpenRoute):
+		return "信令未连通", signalError(err, stageConnect)
+	case errors.Is(err, online.ErrAnswer):
+		return "电脑未响应", "信令已找到电脑，但未收到协商回复。请检查电脑网络、节点版本和系统时间。"
 	case errors.Is(err, mesh.ErrCandidates):
 		return "网络地址不可用", "未取得可用的直连地址，请检查手机网络和 VPN 状态。"
 	case errors.Is(err, mesh.ErrExchange):

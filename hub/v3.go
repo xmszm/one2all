@@ -230,21 +230,37 @@ func (h *rendezvous) register(ctx context.Context, ws *websocket.Conn, r online.
 		h.mu.Unlock()
 		close(d.done)
 	}()
-	if statusV3(ctx, ws, "ok") != nil {
+	if writeV3(ctx, ws, online.StatusV3{Status: "ok", Lease: true}) != nil {
 		return
 	}
 	ws.SetReadLimit(online.V3Limit)
 	go heartbeat(ctx, ws)
+	checks := rate.NewLimiter(rate.Every(10*time.Second), 2)
 	for {
 		var msg online.Envelope
-		if wsjson.Read(ctx, ws, &msg) != nil || msg.Step != "answer" || !online.ValidNonce(msg.ID) || !msg.Fits(online.SignalLimit) {
+		if wsjson.Read(ctx, ws, &msg) != nil || !online.ValidNonce(msg.ID) {
+			return
+		}
+		if msg.Step == "registration" {
+			if len(msg.Data) != 0 || !checks.Allow() {
+				return
+			}
+			h.mu.Lock()
+			current := h.hosts[id] == d
+			h.mu.Unlock()
+			if !current || writeV3(ctx, ws, online.Envelope{Step: "registered", ID: msg.ID}) != nil {
+				return
+			}
+			continue
+		}
+		if msg.Step != "answer" || !msg.Fits(online.SignalLimit) {
 			return
 		}
 		d.mu.Lock()
 		ch := d.pending[msg.ID]
 		d.mu.Unlock()
-		if ch == nil {
-			return
+		if ch == nil { // A canceled or timed-out offer must not evict the host.
+			continue
 		}
 		select {
 		case ch <- msg:

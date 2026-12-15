@@ -44,3 +44,5 @@ The standard primary button copies the one-line first installer for the selected
 Use the native ui.Badge for a short connection-stage label and ui.Text in monitoring for the actionable explanation. Do not substitute a generic error based on label length. Only fresh monitoring data marks a device online.
 
 The pairing sheet uses native ui.Text for the executable short command. Existing device-row text and the monitor header show the current authenticated LAN endpoint, not the signaling hostname, while the connection is local. No new widgets are needed.
+
+Connection testing uses a native button and secondary status text in monitoring. Use a native mobile.ListRow and Switch for opt-in download acceleration, disclose the third-party host and keep the current progress and system-confirmation flow.
