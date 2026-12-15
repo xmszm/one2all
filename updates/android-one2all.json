@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.5",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设备列表显示实际运行版本。监控页支持管理员检查并确认升级电脑端；旧节点先在电脑更新一次。有终端或传输任务时不重启。\n- 直连尝试选择更快的可用线路，打开终端少等一次往返。SSH 测速与保活分开，监控显示中位数、峰值和可用的网络往返时间。\n- 配对、监控、设备管理和默认设置不再显示内置服务地址。自定义入口保留在「设置 → 连接设置」。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.5-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24485732,
+        "digest": "sha256:d23a422a0c0f27de00c17f679f362ef3321c4118784ff038fd58881ab0167b03"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.4",
     "draft": false,
     "prerelease": true,
