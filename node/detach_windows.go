@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -85,4 +86,32 @@ func removeAutostart() error {
 		return err
 	}
 	return nil
+}
+
+// Only migrate this user's unchanged, matching login entry. Never enable it.
+func moveLogin(old, next string, args []string) error {
+	k, e := registry.OpenKey(registry.CURRENT_USER, autostartKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	if errors.Is(e, registry.ErrNotExist) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	defer k.Close()
+	value, _, e := k.GetStringValue(autostartValue)
+	if errors.Is(e, registry.ErrNotExist) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	fields, e := windows.DecomposeCommandLine(value)
+	if e != nil {
+		return e
+	}
+	if len(fields) == 0 || !strings.EqualFold(fields[0], old) || !slices.Equal(fields[1:], args) {
+		return nil
+	}
+	fields[0] = next
+	return k.SetStringValue(autostartValue, windows.ComposeCommandLine(fields))
 }

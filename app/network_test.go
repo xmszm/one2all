@@ -52,7 +52,7 @@ func TestOnlineSheet(t *testing.T) {
 	if !tt.HasText("跨网络") || !tt.HasText("生成在线邀请") || tt.HasText("改用地址和配对码") {
 		t.Fatal(tt.Texts())
 	}
-	if !tt.HasText("一次配对，无需账号") || !tt.HasText("不中继") || !tt.HasText("Cloudflare STUN") || tt.HasText("尝试 P2P 直连") {
+	if !tt.HasText("一次配对，无需账号") || !tt.HasText("不中继") || tt.HasText("Cloudflare STUN") || tt.HasText(online.DefaultHub) || tt.HasText("尝试 P2P 直连") {
 		t.Fatal(tt.Texts())
 	}
 	n.address.Set("http://hub.test")

@@ -90,6 +90,12 @@ func readOwner(raw []byte, key ssh.Signer) (signalOwner, error) {
 	}
 	return o, nil
 }
+func serviceLabel(addr string) string {
+	if addr == online.DefaultHub {
+		return "默认"
+	}
+	return addr
+}
 func runSignal(args []string) error {
 	dir, e := configDir()
 	if e != nil {
@@ -127,6 +133,9 @@ func runSignal(args []string) error {
 		return e
 	}
 	if change {
+		if args[1] == "default" {
+			args[1] = online.DefaultHub
+		}
 		addr, e := online.URL(args[1])
 		if e != nil {
 			return e
@@ -139,7 +148,7 @@ func runSignal(args []string) error {
 		// Never recreate a grant that was revoked while checking the destination.
 		return moveOwner(dir, key, raw, o, addr)
 	}
-	fmt.Printf("已授权手机：%s\n信令：%s（只显示授权配置，不代表在线）\n撤销：one2all signal off\n", o.Binding.Grant.AdminID(), o.Address)
+	fmt.Printf("已授权手机：%s\n信令：%s（只显示授权配置，不代表在线）\n撤销：one2all signal off\n", o.Binding.Grant.AdminID(), serviceLabel(o.Address))
 	return nil
 }
 func moveOwner(dir string, key ssh.Signer, raw []byte, o signalOwner, addr string) error {
@@ -152,7 +161,7 @@ func moveOwner(dir string, key ssh.Signer, raw []byte, o signalOwner, addr strin
 		if err = o.write(dir, key, true); err != nil {
 			return err
 		}
-		fmt.Println("信令已切换，请在手机上将这台电脑的信令改为同一地址：", addr)
+		fmt.Println("信令已切换，请在手机上将这台电脑的信令改为同一地址：", serviceLabel(addr))
 		return nil
 	})
 }
@@ -252,7 +261,7 @@ func runSignalPair(args []string) error {
 	if e != nil {
 		return e
 	}
-	fmt.Printf("信令服务：%s（仅用于配对和重连，不转发终端数据）\n", addr)
+	fmt.Printf("信令服务：%s（仅用于配对和重连，不转发终端数据）\n", serviceLabel(addr))
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	opts := nodeOptions{listen: ":2222"}
@@ -384,7 +393,7 @@ func (srv *server) serveOwner(ctx, connections context.Context, owner signalOwne
 	g := owner.Binding.Grant
 	// Never expose LAN password pairing to the online listener. Only the process,
 	// PTY table and probe are shared, not the authentication configuration.
-	peer := &server{cfg: onlineSSH(key, g.AdminID()), pools: srv.pools, probe: srv.probe, shell: srv.shell}
+	peer := &server{cfg: onlineSSH(key, g.AdminID()), pools: srv.pools, probe: srv.probe, shell: srv.shell, updater: srv.updater}
 	link := online.Direct{Client: online.Client{Hub: owner.Address, Key: key}, Binding: owner.Binding}
 	answer := peer.meshHandler(connections, mesh.Options{STUN: mesh.PublicSTUN})
 	delay := time.Second

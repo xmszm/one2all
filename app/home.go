@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"one2all/core/online"
 	"one2all/core/status"
 
 	"github.com/egoist/mygo"
@@ -210,7 +211,11 @@ func (a *app) deviceRow(n node) {
 						if st.MemTotal > 0 {
 							ram = pct(m.memFrac())
 						}
-						return fmt.Sprintf("CPU %s     内存 %s", pct(m.cpuFrac()), ram)
+						label := fmt.Sprintf("CPU %s     内存 %s", pct(m.cpuFrac()), ram)
+						if v := runningVersion(st); v != "" {
+							label = v + "  ·  " + label
+						}
+						return label
 					})).Style(secondary, s.SingleLine(true))
 				})
 			})
@@ -235,8 +240,8 @@ func (a *app) deviceDialogs() {
 					pin = "取消置顶"
 				}
 				item(pin, pinIcon, func() { a.updateDevice(n.id(), func(v *node) { v.Pinned = !v.Pinned }) })
-				if n.V3 {
-					item("改用当前信令", signalIcon, func() { a.moving.Set(true) })
+				if n.V3 && n.Hub != a.network.preferred.Peek().endpoint() {
+					item("使用新的连接设置", signalIcon, func() { a.moving.Set(true) })
 				}
 				item("移除设备", trashIcon, func() { a.removing.Set(true) })
 			})
@@ -257,8 +262,12 @@ func (a *app) deviceDialogs() {
 			ui.PrimaryButton("保存").Style(s.Height(48)).Disabled(func() bool { return strings.TrimSpace(a.alias.Get()) == "" }).OnClick(submit)
 		})
 	})
-	ui.AlertDialog(a.moving, "更换这台电脑的信令？", func() string {
-		return "仅更改重连地址，不更换密钥。请先在电脑执行 one2all signal use " + a.network.preferred.Get().endpoint()
+	ui.AlertDialog(a.moving, "更换这台电脑的连接设置？", func() string {
+		dest := a.network.preferred.Get().endpoint()
+		if dest == online.DefaultHub {
+			dest = "default"
+		}
+		return "保留原有授权。请先在电脑执行 one2all signal use " + dest
 	}, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "更换", OnClick: func() { a.moveSignal(a.selected.id()) }})
 	ui.AlertDialog(a.removing, "移除这台设备？", "将断开本机连接并清除本机草稿，不会终止电脑上的会话或撤销公钥。", ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "移除", Destructive: true, OnClick: func() { a.remove(a.selected.id()) }})
 }
@@ -366,7 +375,7 @@ func (a *app) settings() {
 		ui.Column().Style(body, s.Gap(14)).Children(func() {
 			ui.Text("设置").Style(heading)
 			ui.Column().Style(group).Children(func() {
-				mobile.ListRow(mobile.RowOptions{Title: "信令服务", Leading: func() { glyph(signalIcon, 23, brand) }, Trailing: func() {
+				mobile.ListRow(mobile.RowOptions{Title: "连接设置", Leading: func() { glyph(signalIcon, 23, brand) }, Trailing: func() {
 					ui.Text(func() string { return a.network.preferred.Get().label() }).Style(secondary)
 					glyph(next, 18, ink2)
 				}}).OnClick(func() { a.router.Push("/signaling") })

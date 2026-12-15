@@ -79,7 +79,10 @@ func setAutostart(exe string, args []string) error {
 	} else if e != nil && !os.IsNotExist(e) {
 		return e
 	}
-	tmp, e := os.CreateTemp(dir, ".one2all-*")
+	return writeLogin(file, data)
+}
+func writeLogin(file string, data []byte) error {
+	tmp, e := os.CreateTemp(filepath.Dir(file), ".one2all-*")
 	if e != nil {
 		return e
 	}
@@ -103,4 +106,23 @@ func removeAutostart() error {
 		return nil
 	}
 	return e
+}
+
+func moveLogin(old, next string, args []string) error {
+	file, want, e := loginFile(old, args)
+	if e != nil {
+		return e
+	}
+	data, e := os.ReadFile(file)
+	if os.IsNotExist(e) {
+		return nil
+	}
+	if e != nil || !bytes.Equal(data, want) {
+		return e
+	}
+	_, updated, e := loginFile(next, args)
+	if e != nil {
+		return e
+	}
+	return writeLogin(file, updated)
 }

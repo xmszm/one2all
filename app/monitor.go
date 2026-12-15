@@ -33,14 +33,14 @@ type monitor struct {
 	n    atomic.Pointer[node]
 
 	// 以下 signal 只在主线程写。
-	status    *ui.Signal[*status.Status]
-	hist      *ui.Signal[[]sample]
-	online    *ui.Signal[bool]
-	state     *ui.Signal[string]
-	issue     *ui.Signal[string]
-	route     *ui.Signal[string]
-	latency   *ui.Signal[string]
-	localAddr *ui.Signal[string]
+	status                 *ui.Signal[*status.Status]
+	hist                   *ui.Signal[[]sample]
+	online                 *ui.Signal[bool]
+	state                  *ui.Signal[string]
+	issue                  *ui.Signal[string]
+	route                  *ui.Signal[string]
+	latency, peak, pathRTT *ui.Signal[string]
+	localAddr              *ui.Signal[string]
 
 	prev   *status.Status // 上一次采样，算网速用；只在主线程用
 	cancel context.CancelFunc
@@ -54,7 +54,7 @@ func newMonitor(n node) *monitor {
 		online: ui.NewSignal(false),
 		state:  ui.NewSignal("未连接"),
 		issue:  ui.NewSignal(""),
-		route:  ui.NewSignal(""), latency: ui.NewSignal(""), localAddr: ui.NewSignal(""),
+		route:  ui.NewSignal(""), latency: ui.NewSignal(""), peak: ui.NewSignal(""), pathRTT: ui.NewSignal(""), localAddr: ui.NewSignal(""),
 	}
 	m.n.Store(&n)
 	return m
@@ -130,6 +130,8 @@ func (m *monitor) fail(msg string) {
 	m.route.Set("")
 	m.localAddr.Set("")
 	m.latency.Set("")
+	m.peak.Set("")
+	m.pathRTT.Set("")
 }
 
 // loop 一直连着电脑，断了按 1、2、4…15 秒重连。
@@ -190,6 +192,8 @@ func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error
 			m.route.Set(route)
 			m.localAddr.Set(local)
 			m.latency.Set("")
+			m.peak.Set("")
+			m.pathRTT.Set("")
 		}
 	})
 	sess, closeSession, err := sessionWithContext(ctx, cl)
@@ -208,31 +212,26 @@ func (m *monitor) watch(ctx context.Context, c *ui.Context) (got bool, err error
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	probe, cancelProbe := context.WithCancel(ctx)
 	defer cancelProbe()
-	var nextProbe time.Time
+	// A channel request does not wait on SSH's global keepalive request mutex.
+	go monitorLatency(probe, func() error { _, e := sess.SendRequest("one2all-rtt", true, nil); return e }, func(median, peak time.Duration) {
+		path := time.Duration(0)
+		if addr, ok := cl.RemoteAddr().(interface{ PathRTT() time.Duration }); ok {
+			path = addr.PathRTT()
+		}
+		c.Post(func() {
+			if probe.Err() == nil {
+				m.latency.Set(millis(median))
+				m.peak.Set(millis(peak))
+				m.pathRTT.Set(millis(path))
+			}
+		})
+	})
 	for sc.Scan() {
 		st := new(status.Status)
 		if json.Unmarshal(sc.Bytes(), st) != nil {
 			continue
 		}
 		got = true
-		// Time a round-trip on the already authenticated SSH connection, not
-		// a separate ping through the signaling service. No phone/PC clock sync.
-		if time.Now().After(nextProbe) {
-			nextProbe = time.Now().Add(30 * time.Second)
-			go func() {
-				start := time.Now()
-				_, _, err := cl.SendRequest("one2all-rtt", true, nil)
-				if err != nil {
-					return
-				}
-				label := fmt.Sprintf("%d ms", max(int64(1), time.Since(start).Milliseconds()))
-				c.Post(func() {
-					if probe.Err() == nil {
-						m.latency.Set(label)
-					}
-				})
-			}()
-		}
 		c.Post(func() {
 			if ctx.Err() == nil {
 				m.push(st)
@@ -265,5 +264,34 @@ func (m *monitor) text(f func(st *status.Status) string) func() string {
 			return f(st)
 		}
 		return "—"
+	}
+}
+
+func millis(d time.Duration) string {
+	if d <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d ms", max(int64(1), d.Milliseconds()))
+}
+
+// One sequential burst per interval. Keep the worst sample visible rather than
+// hiding spikes in the median. Closing the watch session unblocks SendRequest.
+func monitorLatency(ctx context.Context, ping func() error, report func(time.Duration, time.Duration)) {
+	for ctx.Err() == nil {
+		var times [3]time.Duration
+		for i := range times {
+			start := time.Now()
+			if ctx.Err() != nil || ping() != nil {
+				return
+			}
+			times[i] = max(time.Nanosecond, time.Since(start))
+		}
+		slices.Sort(times[:])
+		report(times[1], times[2])
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Second):
+		}
 	}
 }

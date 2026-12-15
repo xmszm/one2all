@@ -9,13 +9,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"one2all/core/distribution"
+	"one2all/core/version"
 )
 
 const (
@@ -25,22 +24,10 @@ const (
 	maxAPK   = 150 << 20
 )
 
-var tagRE = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$`)
 var ErrIntegrity = distribution.ErrIntegrity
 
 // Mirror MyGo's default versionCode mapping and refuse ambiguous versions.
-func code(tag string) int {
-	m := tagRE.FindStringSubmatch(tag)
-	if m == nil {
-		return -1
-	}
-	v := 0
-	for _, p := range m[1:] {
-		n, _ := strconv.Atoi(p)
-		v = v*100 + n
-	}
-	return v
-}
+func code(tag string) int { return version.Number(tag) }
 
 type Release struct {
 	Tag, Notes, Digest string

@@ -48,6 +48,11 @@ type peer struct {
 
 func (o Options) newPeer() (*peer, error) {
 	var se webrtc.SettingEngine
+	// The first valid candidate pair need not be the fastest one. Pion can
+	// renominate a better validated direct pair on the same DTLS connection.
+	if err := se.SetICERenomination(webrtc.WithRenominationInterval(10 * time.Second)); err != nil {
+		return nil, err
+	}
 	se.DetachDataChannels()
 	se.EnableDataChannelBlockWrite(true)
 	se.SetSCTPMaxMessageSize(chunk)

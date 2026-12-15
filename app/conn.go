@@ -143,7 +143,8 @@ func (r *room) failed(err error, ended bool) {
 	case ended:
 		r.message.Set("会话已结束，可重新连接")
 	case errors.As(err, &fatal):
-		r.message.Set(fatal.Error())
+		_, hint := connectionIssue(err)
+		r.message.Set(hint)
 	default:
 		r.canRetry = true
 		msg, _ := connectionIssue(err)
@@ -185,6 +186,12 @@ func (r *room) connect(code string) {
 	r.canRetry = false
 	r.busy.Set(true)
 	r.message.Set("正在连接…")
+	quick := false
+	if m := r.app.monitors[r.device.id()]; m != nil && m.online.Peek() {
+		if st := m.status.Peek(); st != nil {
+			quick = st.QuickAttach
+		}
+	}
 	target, reset := sessionTarget(r.device, r.route.Peek()), r.connected
 	post := func(fn func()) {
 		r.app.ctx.Post(func() {
@@ -211,7 +218,7 @@ func (r *room) connect(code string) {
 		if reset {
 			r.term.Feed([]byte("\x1bc"))
 		}
-		exited, err := startShell(ctx, cl, r.term, r.name)
+		exited, err := startShell(ctx, cl, r.term, r.name, quick)
 		if err != nil {
 			post(func() { r.failed(err, false) })
 			return

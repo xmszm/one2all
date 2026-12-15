@@ -72,13 +72,13 @@ func TestBuiltInSignalProbeNoSave(t *testing.T) {
 		return nil
 	}
 	press(t, tt, "设置")
-	press(t, tt, "信令服务")
-	press(t, tt, "内置信令")
-	press(t, tt, "测试内置信令")
-	for until := time.Now().Add(time.Second); !tt.HasText("握手成功") && time.Now().Before(until); {
+	press(t, tt, "连接设置")
+	press(t, tt, "默认")
+	press(t, tt, "测试连接")
+	for until := time.Now().Add(time.Second); !tt.HasText("连接正常") && time.Now().Before(until); {
 		tt.Frame()
 	}
-	if !tt.HasText("握手成功") || a.network.preferred.Peek() != initial || a.linkCmd.Peek() != "" || a.router.Path() != "/signaling" {
+	if !tt.HasText("连接正常") || a.network.preferred.Peek() != initial || a.linkCmd.Peek() != "" || a.router.Path() != "/signaling" {
 		t.Fatal(tt.Texts())
 	}
 }

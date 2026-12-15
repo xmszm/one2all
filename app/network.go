@@ -85,10 +85,10 @@ func (a *app) inviteOnline() {
 	ctx, cancel := context.WithTimeout(context.Background(), online.ShortLifetime+80*time.Second)
 	n.cancel = cancel
 	n.busy.Set(true)
-	n.message.Set("正在连接信令服务…")
+	n.message.Set("正在生成邀请…")
 	a.linkCmd.Set("")
 	a.ctx.After(6*time.Second, func() {
-		if n.generation == gen && n.busy.Peek() && a.linkCmd.Peek() == "" && n.message.Peek() == "正在连接信令服务…" {
+		if n.generation == gen && n.busy.Peek() && a.linkCmd.Peek() == "" && n.message.Peek() == "正在生成邀请…" {
 			n.message.Set("仍在连接，服务可能正在唤醒。首次启动可能需要约一分钟。")
 		}
 	})
@@ -154,7 +154,7 @@ func (a *app) inviteOnline() {
 					Approved: func() { stage = stageApproved; post(func() { n.message.Set("正在等待电脑保存授权…") }) },
 				})
 				return e
-			}, func() bool { return stage == stageConnect }, func() { post(func() { n.message.Set("信令服务可能正在启动，正在重试…") }) })
+			}, func() bool { return stage == stageConnect }, func() { post(func() { n.message.Set("正在重试，请稍候…") }) })
 			if stage == stageConnect && ctx.Err() != nil {
 				err = context.DeadlineExceeded
 			}
@@ -200,12 +200,11 @@ func (a *app) onlineForm() {
 	ui.Show(func() bool { return !n.busy.Get() }, func() {
 		ui.Text("一次配对，无需账号").Style(sectionTitle)
 		ui.Text("仅在自己的电脑上配对。授权后手机可访问终端和文件，电脑默认后台运行并登录自启。同一局域网优先直连，跨网不中继。").Style(secondary)
-		ui.Text(func() string { return "信令：" + n.address.Get() + " · Cloudflare STUN" }).Style(secondary, s.BreakAll(true))
 		ui.PrimaryButton("生成在线邀请").Style(action).Disabled(func() bool { return n.admin.Get() == "" }).OnClick(a.inviteOnline)
 	})
 	ui.Show(func() bool { return a.linkErr.Get() != "" }, func() {
 		ui.Text(a.linkErr).Style(errStyle, s.BreakAll(true))
-		ui.Button("打开信令设置").Style(s.Height(48), s.Width(s.Fill)).OnClick(func() { a.adding.Set(false); a.router.Push("/signaling") })
+		ui.Button("检查连接设置").Style(s.Height(48), s.Width(s.Fill)).OnClick(func() { a.adding.Set(false); a.router.Push("/signaling") })
 	})
 	ui.Show(func() bool { return n.message.Get() != "" }, func() { ui.Text(n.message).Style(secondary) })
 	ui.Show(func() bool { return a.linkCmd.Get() != "" }, func() {

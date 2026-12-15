@@ -5,6 +5,7 @@ package main
 // 并设为登录后自动启动。one2all link 也走这里。
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -144,13 +145,23 @@ func runDaemon(args []string) error {
 	log.Printf("看门狗已启动（进程 %d），针退出会自动重启", os.Getpid())
 	delay := restartMin
 	for {
-		cmd := exec.Command(exe, append([]string{"node"}, args...)...)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		// The managed child writes exactly one canonical version tag on an
+		// intentional update exit. Unexpected exits continue the normal watchdog loop.
+		var next bytes.Buffer
+		cmd := exec.Command(exe, append([]string{"node", "-managed"}, args...)...)
+		cmd.Stdout, cmd.Stderr = &next, os.Stderr
 		if home, err := os.UserHomeDir(); err == nil {
 			cmd.Dir = home
 		}
 		began := time.Now()
 		err := cmd.Run()
+		if err == nil && next.Len() > 0 {
+			if e := restartUpdated(exe, args, strings.TrimSpace(next.String())); e == nil {
+				return nil
+			} else {
+				log.Printf("新版看门狗未启动：%v", e)
+			}
+		}
 		if time.Since(began) > time.Minute {
 			delay = restartMin
 		}

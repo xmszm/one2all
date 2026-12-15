@@ -80,4 +80,20 @@ func (s *stream) SetDeadline(t time.Time) error {
 func (s *stream) SetReadDeadline(t time.Time) error  { return s.dc.SetReadDeadline(t) }
 func (s *stream) SetWriteDeadline(t time.Time) error { return s.dc.SetWriteDeadline(t) }
 func (s *stream) LocalAddr() net.Addr                { return address("local") }
-func (s *stream) RemoteAddr() net.Addr               { return address("peer") }
+func (s *stream) RemoteAddr() net.Addr {
+	return peerAddress{address("peer"), s.pc.SCTP().Transport().ICETransport()}
+}
+
+// Only expose timing for the current path, never candidate addresses or SDP.
+type peerAddress struct {
+	address
+	ice *webrtc.ICETransport
+}
+
+func (a peerAddress) PathRTT() time.Duration {
+	stats, ok := a.ice.GetSelectedCandidatePairStats()
+	if !ok || stats.CurrentRoundTripTime < 0 || stats.ResponsesReceived == 0 {
+		return 0
+	}
+	return max(time.Nanosecond, time.Duration(stats.CurrentRoundTripTime*float64(time.Second)))
+}

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,6 +28,8 @@ import (
 )
 
 type server struct {
+	updater   *nodeUpdater
+	phone     string
 	discovery bool
 	local     atomic.Pointer[localOwner]
 	cfg       *ssh.ServerConfig
@@ -52,6 +55,7 @@ func runNode(args []string) error {
 	fs := flag.NewFlagSet("node", flag.ExitOnError)
 	listen := fs.String("listen", ":2222", "SSH 监听地址")
 	shellFlag := fs.String("shell", "", "终端使用的 shell（默认 $ONE2ALL_SHELL；Windows 上是 pwsh/powershell，其他系统是 $SHELL）")
+	managed := fs.Bool("managed", false, "由 one2all 看门狗管理")
 	pairFlag := fs.Bool("pair", false, "开启 10 分钟配对：手机把配对码当密码登录一次，针就记住手机的公钥")
 	fs.Parse(args)
 	srv, ln, err := startNode(nodeOptions{listen: *listen, shell: *shellFlag, pair: *pairFlag})
@@ -70,6 +74,9 @@ func runNode(args []string) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if *managed && !*pairFlag {
+		srv.updater = &nodeUpdater{dir: dir, host: key, pools: srv.pools, metadata: nodeMetadata, install: stageDesktop, finish: func(tag string) { fmt.Println(tag); ln.Close() }}
+	}
 	go srv.watchOwner(ctx, dir, key)
 	writePID("node.pid")
 	srv.serve(ln)
@@ -188,7 +195,7 @@ func (srv *server) forPhone(fp string) *server {
 		v, _ := srv.pools.LoadOrStore(fp, table)
 		table = v.(*sessions)
 	}
-	return &server{sess: table, probe: srv.probe, shell: srv.shell}
+	return &server{sess: table, probe: srv.probe, shell: srv.shell, updater: srv.updater, phone: fp}
 }
 func (srv *server) handleConn(nc net.Conn) {
 	defer nc.Close()
@@ -238,6 +245,8 @@ func (srv *server) handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 		ok := false
 		var start func() int
 		switch req.Type {
+		case "one2all-rtt":
+			ok = true
 		case "pty-req":
 			var r struct {
 				Term             string
@@ -269,7 +278,7 @@ func (srv *server) handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 		case "shell":
 			if !started {
 				p, e := pt, env
-				start = func() int { return srv.shellReq(ch, p, e, winch) }
+				start = func() int { return srv.work(func() int { return srv.shellReq(ch, p, e, winch) }) }
 			}
 		case "exec":
 			var r struct{ Command string }
@@ -280,7 +289,7 @@ func (srv *server) handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 		case "subsystem":
 			var r struct{ Name string }
 			if !started && ssh.Unmarshal(req.Payload, &r) == nil && r.Name == "sftp" {
-				start = func() int { return srv.sftpReq(ch) }
+				start = func() int { return srv.work(func() int { return srv.sftpReq(ch) }) }
 			}
 		}
 		if start != nil {
@@ -313,13 +322,21 @@ func (srv *server) shellReq(ch ssh.Channel, pt *ptyReq, env []string, winch <-ch
 
 func (srv *server) execReq(ch ssh.Channel, command string, pt *ptyReq, env []string, winch <-chan winSize) int {
 	if f := strings.Fields(command); len(f) >= 2 && (f[0] == "one2all" || f[0] == "__one2all") {
-		return srv.internal(ch, f[1], f[2:], pt, env, winch)
+		if f[1] == "upgrade" && pt == nil {
+			return writeJSON(ch, srv.upgrade(f[2:]))
+		}
+		if f[1] == "watch" {
+			return srv.watch(ch, f[2:])
+		}
+		return srv.work(func() int { return srv.internal(ch, f[1], f[2:], pt, env, winch) })
 	}
-	args := commandArgs(srv.shell, command)
-	if pt != nil {
-		return ptyExec(ch, srv.shell, args, pt, env, winch)
-	}
-	return pipeExec(ch, srv.shell, args, env)
+	return srv.work(func() int {
+		args := commandArgs(srv.shell, command)
+		if pt != nil {
+			return ptyExec(ch, srv.shell, args, pt, env, winch)
+		}
+		return pipeExec(ch, srv.shell, args, env)
+	})
 }
 
 func (srv *server) internal(ch ssh.Channel, name string, args []string, pt *ptyReq, env []string, winch <-chan winSize) int {
@@ -333,8 +350,19 @@ func (srv *server) internal(ch ssh.Channel, name string, args []string, pt *ptyR
 		return writeJSON(ch, st)
 	case "sessions":
 		return writeJSON(ch, srv.sess.list())
-	case "watch":
-		return srv.watch(ch, args)
+	case "attach-window":
+		if pt != nil || len(args) != 3 || len(args[2]) > 96 {
+			return 2
+		}
+		cols, e1 := strconv.Atoi(args[0])
+		rows, e2 := strconv.Atoi(args[1])
+		if e1 != nil || e2 != nil || cols < 1 || rows < 1 || cols > 4096 || rows > 4096 {
+			return 2
+		}
+		if runtime.GOOS != "windows" {
+			env = append(env, "TERM=xterm-256color")
+		}
+		return srv.attach(ch, args[2], &ptyReq{term: "xterm-256color", cols: cols, rows: rows}, env, winch)
 	case "attach":
 		n := "main"
 		if len(args) > 0 {

@@ -128,7 +128,7 @@ func (a *app) view() {
 			r.Title("one2all")
 			a.home()
 		case r.Match("/signaling"):
-			r.Title("信令服务")
+			r.Title("连接设置")
 			a.signalPage()
 		case r.Match("/updates"):
 			r.Title("版本更新")

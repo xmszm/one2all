@@ -68,7 +68,7 @@ func peerProbe(m *monitor, check func(context.Context, node) error) {
 		ctx, stop := context.WithTimeout(context.Background(), dialLimit)
 		cancel = stop
 		busy.Set(true)
-		msg.Set("正在测试信令、UDP 直连和 SSH 身份…")
+		msg.Set("正在测试跨网连接和设备身份…")
 		go func() {
 			start := time.Now()
 			err := check(ctx, target)
@@ -88,7 +88,7 @@ func peerProbe(m *monitor, check func(context.Context, node) error) {
 					msg.Set(label + " · " + hint)
 					return
 				}
-				msg.Set(fmt.Sprintf("信令、P2P 和 SSH 均通过 · %s", elapsed))
+				msg.Set(fmt.Sprintf("直连及身份验证通过 · 建连耗时 %s", elapsed))
 			})
 		}()
 	})

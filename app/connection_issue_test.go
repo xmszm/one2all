@@ -19,13 +19,13 @@ func TestConnectionIssuesAreActionable(t *testing.T) {
 		err   error
 		label string
 	}{
-		{fmt.Errorf("%w: %w", mesh.ErrExchange, context.DeadlineExceeded), "信令超时"},
+		{fmt.Errorf("%w: %w", mesh.ErrExchange, context.DeadlineExceeded), "协商超时"},
 		{fmt.Errorf("%w: %w", mesh.ErrExchange, online.ErrOffline), "电脑未上线"},
-		{fmt.Errorf("%w: %w", online.ErrOpenRoute, context.DeadlineExceeded), "信令未连通"},
+		{fmt.Errorf("%w: %w", online.ErrOpenRoute, context.DeadlineExceeded), "寻址失败"},
 		{fmt.Errorf("%w: %w", online.ErrAnswer, context.DeadlineExceeded), "电脑未响应"},
 		{fmt.Errorf("%w: %w", mesh.ErrConnectivity, context.DeadlineExceeded), "直连失败"},
 		{errSSHHandshake, "SSH 未连接"}, {fatalError{errHostMismatch}, "指纹变化"}, {fatalError{errMissingBinding}, "授权不可用"},
-		{mesh.ErrCandidates, "网络地址不可用"}, {online.ErrDenied, "身份校验失败"}, {online.ErrBusy, "信令繁忙"},
+		{mesh.ErrCandidates, "网络地址不可用"}, {online.ErrDenied, "身份校验失败"}, {online.ErrBusy, "服务繁忙"},
 	} {
 		label, hint := connectionIssue(fmt.Errorf("sensitive-data: %w", tc.err))
 		if label != tc.label || hint == "" || strings.Contains(hint, "sensitive-data") {

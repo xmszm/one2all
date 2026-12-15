@@ -56,9 +56,9 @@ func TestSignalSettings(t *testing.T) {
 		return nil
 	}
 	press(t, tt, "设置")
-	press(t, tt, "信令服务")
+	press(t, tt, "连接设置")
 	press(t, tt, "自定义")
-	press(t, tt, "信令地址")
+	press(t, tt, "自定义地址")
 	tt.Type("https://Example.test")
 	tt.Frame()
 	press(t, tt, "测试并保存")
@@ -75,15 +75,15 @@ func TestSignalSettings(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	press(t, tt, "取消")
-	press(t, tt, "信令服务")
-	press(t, tt, "内置信令")
+	press(t, tt, "连接设置")
+	press(t, tt, "默认")
 	press(t, tt, "保存设置")
 	if n.preferred.Peek().Custom || n.preferred.Peek().endpoint() != online.DefaultHub {
 		t.Fatal("restore lost default")
 	}
 	a.openAdd()
 	tt.Advance(time.Second)
-	if n.address.Peek() != online.DefaultHub || tt.HasText("信令地址") || tt.HasText("密码") {
+	if n.address.Peek() != online.DefaultHub || tt.HasText("自定义地址") || tt.HasText("密码") {
 		t.Fatal(tt.Texts())
 	}
 	press(t, tt, "取消")
@@ -97,9 +97,9 @@ func TestSignalCancelDoesNotSave(t *testing.T) {
 	stopped := make(chan struct{})
 	a.network.check = func(ctx context.Context, _ string) error { <-ctx.Done(); close(stopped); return nil }
 	press(t, tt, "设置")
-	press(t, tt, "信令服务")
+	press(t, tt, "连接设置")
 	press(t, tt, "自定义")
-	press(t, tt, "信令地址")
+	press(t, tt, "自定义地址")
 	tt.Type("https://demo.test")
 	press(t, tt, "测试并保存")
 	press(t, tt, "取消测试")
@@ -120,12 +120,12 @@ func TestSignalFailedTestPreservesSelection(t *testing.T) {
 	a.network.preferred.Set(current)
 	a.network.check = func(context.Context, string) error { return errors.New("not available") }
 	press(t, tt, "设置")
-	press(t, tt, "信令服务")
+	press(t, tt, "连接设置")
 	press(t, tt, "测试并保存")
-	for limit := time.Now().Add(time.Second); !tt.HasText("无法连接 Signal v3") && time.Now().Before(limit); {
+	for limit := time.Now().Add(time.Second); !tt.HasText("无法连接") && time.Now().Before(limit); {
 		tt.Frame()
 	}
-	if !tt.HasText("无法连接 Signal v3") || a.network.preferred.Peek() != current || a.router.Path() != "/signaling" {
+	if !tt.HasText("无法连接") || a.network.preferred.Peek() != current || a.router.Path() != "/signaling" {
 		t.Fatal(tt.Texts())
 	}
 }

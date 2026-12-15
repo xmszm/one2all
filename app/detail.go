@@ -52,6 +52,7 @@ func (a *app) detailPage(m *monitor, openTerm func()) func() {
 							})
 						})
 					})
+					ui.Show(func() bool { return m.status.Get() != nil }, func() { desktopVersions(m, desktopUpdate) })
 					detailHeader(m)
 					ui.Show(func() bool { return m.status.Get() != nil }, func() { disks(m); sessionList(m) })
 				})
@@ -71,21 +72,21 @@ func detailHeader(m *monitor) {
 				if addr := m.localAddr.Get(); addr != "" {
 					return addr
 				}
+				if route := m.route.Get(); route != "" {
+					return route
+				}
 				return m.node().addr()
 			}).Style(s.Grow(1), s.SingleLine(true), s.FontSize(15), s.FontWeight(s.Semibold))
 		})
-		ui.Show(func() bool { return m.latency.Get() != "" }, func() { infoRow("SSH 往返", m.latency.Get) })
+		ui.Show(func() bool { return m.latency.Get() != "" }, func() {
+			infoRow("SSH 往返", func() string { return "中位 " + m.latency.Get() + " · 峰值 " + m.peak.Get() })
+			ui.Show(func() bool { return m.pathRTT.Get() != "" }, func() { infoRow("网络往返", m.pathRTT.Get) })
+		})
 		if m.node().Hub != "" {
-			infoRow("信令", func() string { return m.node().Hub })
 			if m.node().V3 {
 				peerProbe(m, checkPeer)
 			}
-			infoRow("监控线路", func() string {
-				if v := m.route.Get(); v != "" {
-					return v
-				}
-				return "未连接"
-			})
+
 		}
 		ui.Show(func() bool { return !m.online.Get() }, func() {
 			ui.Text(func() string {
@@ -99,7 +100,6 @@ func detailHeader(m *monitor) {
 			}).Style(secondary, s.BreakAll(true))
 		})
 		ui.Show(func() bool { return m.status.Get() != nil }, func() {
-			ui.Show(func() bool { st := m.status.Get(); return st != nil && st.Version != "" }, func() { infoRow("电脑端版本", m.text(func(st *status.Status) string { return st.Version })) })
 			infoRow("主机名", m.text(func(st *status.Status) string { return st.Hostname }))
 			infoRow("系统", m.text(func(st *status.Status) string {
 				if st.Platform != "" {

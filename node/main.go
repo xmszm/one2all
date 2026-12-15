@@ -20,7 +20,7 @@ const usage = `one2all — 电脑上的针
   one2all pair                                可选：交互输入自己手机的短码，授权并登录自启
   one2all pair <邀请>                         也兼容旧版长邀请
   one2all signal status|off                   查看或撤销跨网授权
-  one2all signal use <https://域名>            更换 v3 信令，不变更授权
+  one2all signal use <default|https://域名>            更换 v3 信令，不变更授权
   one2all join <邀请>                          前台 P2P 直连，不中继；Ctrl+C 停止共享
   one2all link <令牌>                          执行手机「添加电脑」里复制的命令就连上（针没运行会在后台启动）
   one2all start [-listen :2222]                在后台运行针，并设为登录后自动启动

@@ -2,16 +2,16 @@
 # one2all signaling Hub, Linux/systemd only. Does not edit any reverse proxy.
 set -eu
 umask 077
-version=v0.8.4
+version=v0.8.5
 base=https://github.com/xmszm/one2all/releases/download/$version
 usage() {
-    echo 'Usage: sh install-hub.sh [--domain mqtt.xmszm.top] (--accept-tos | --proxy) [--check]'
+    echo 'Usage: sh install-hub.sh --domain signal.example.com (--accept-tos | --proxy) [--check]'
     echo '  --accept-tos: agree to Let’s Encrypt terms; use a dedicated domain and TCP 443.'
     echo '  --proxy: listen only on 127.0.0.1:8787 behind your own HTTPS proxy.'
     echo '  --check: verify download and configuration only; make no system changes.'
 }
 die() { echo "one2all: $*" >&2; exit 1; }
-domain=mqtt.xmszm.top mode= check=no
+domain= mode= check=no
 while [ $# -gt 0 ]; do
     case $1 in
         --domain) [ $# -ge 2 ] || die 'missing domain'; domain=$2; shift;;

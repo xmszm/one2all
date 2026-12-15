@@ -34,17 +34,23 @@ func (d signalDefault) endpoint() string {
 	}
 	return online.DefaultHub
 }
+func (d signalDefault) normalized() signalDefault {
+	if addr, e := online.URL(d.Address); e == nil && (addr == online.DefaultHub || addr == online.DefaultHub+":443") {
+		return signalDefault{}
+	}
+	return d
+}
 func (d signalDefault) label() string {
 	if d.Custom {
 		return "自定义"
 	}
-	return "内置信令"
+	return "默认"
 }
 func (n *networkUI) loadDefaults() {
 	var d signalDefault
 	if preferences.Get(signalPref, &d) {
 		if addr, e := online.URL(d.endpoint()); e == nil && addr == d.endpoint() {
-			n.preferred.Set(d)
+			n.preferred.Set(d.normalized())
 		}
 	}
 }
@@ -56,8 +62,9 @@ func (a *app) saveDefault(d signalDefault) error {
 		}
 		d.Address = addr
 	}
+	d = d.normalized()
 	if a.live && preferences.Set(signalPref, d) != nil {
-		return errors.New("无法保存信令设置")
+		return errors.New("无法保存连接设置")
 	}
 	a.network.preferred.Set(d)
 	return nil
@@ -103,7 +110,7 @@ func checkSignal(ctx context.Context, addr string) error {
 }
 func (a *app) signalPage() {
 	n := a.network
-	initial := n.preferred.Peek()
+	initial := n.preferred.Peek().normalized()
 	choice := 0
 	if initial.Custom {
 		choice = 1
@@ -172,39 +179,37 @@ func (a *app) signalPage() {
 					return
 				}
 				if testOnly {
-					result.Set("Signal v3 握手成功 · " + elapsed.String())
+					result.Set("连接正常 · 检查耗时 " + elapsed.String())
 					return
 				}
 				save(signalDefault{Custom: true, Address: target})
 			})
 		}()
 	}
-	ui.Row().Style(s.Padding(4, 8), s.Gap(8), s.NoShrink(true)).Children(func() { iconButton("返回设置", backIcon, a.router.Back); ui.Text("信令服务").Style(title) })
+	ui.Row().Style(s.Padding(4, 8), s.Gap(8), s.NoShrink(true)).Children(func() { iconButton("返回设置", backIcon, a.router.Back); ui.Text("连接设置").Style(title) })
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(body).Children(func() {
-			ui.Text("跨网络连接").Style(sectionTitle)
 			ui.Column().Style(s.Gap(14)).Disabled(busy).IgnoreInput(busy).Children(func() {
-				segmented(custom, "信令来源", "内置信令", "自定义")
+				segmented(custom, "连接方式", "默认", "自定义")
 				ui.Show(func() bool { return custom.Get() == 0 }, func() {
 					ui.Column().Style(section).Children(func() {
-						ui.Text(online.DefaultHub).Style(sectionTitle)
-						ui.Text("无需账号。信令只帮助两台设备找到彼此，终端和文件通过 P2P 直连。").Style(secondary)
-						ui.Button("测试内置信令").Style(s.Width(s.Fill), s.Height(48)).OnClick(func() { apply(true) })
+						ui.Text("无需账号或额外配置。终端和文件只在设备间直传。").Style(secondary)
+						ui.Button("测试连接").Style(s.Width(s.Fill), s.Height(48)).OnClick(func() { apply(true) })
 						ui.Show(func() bool { return result.Get() != "" }, func() { ui.Text(result).Style(s.TextColor(okInk)) })
 					})
 				}, func() {
 					ui.Text("Signal v3 地址").Style(sectionTitle)
-					ui.TextInput(addr).Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("https://signal.example.com").Label("信令地址").Style(inputStyle)
+					ui.TextInput(addr).Keyboard(ui.KeyboardURL).Capitalize(ui.CapitalizeNone).Autocorrect(false).Placeholder("https://signal.example.com").Label("自定义地址").Style(inputStyle)
 					ui.Text("使用兼容 Signal v3 的 HTTPS 服务。测试时不会上传设备列表或创建邀请。").Style(secondary)
 				})
 			})
-			ui.Text("只影响新邀请。迁移已有电脑时，请在电脑端更换地址，并长按设备选择「改用当前信令」。").Style(secondary)
+			ui.Text("仅用于新邀请。已有电脑可在设备管理中切换。").Style(secondary)
 		})
 	})
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Background(paper), s.Padding(12, 18), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return issue.Get() != "" }, func() { ui.Text(issue).Style(errStyle, s.BreakAll(true)) })
 		ui.Show(busy, func() {
-			ui.Text("正在测试 WebSocket，首次唤醒可能需要约一分钟。").Style(secondary)
+			ui.Text("正在检查网络连接…").Style(secondary)
 			ui.Button("取消测试").Style(action).OnClick(func() { stop(); busy.Set(false) })
 		}, func() {
 			ui.PrimaryButton(func() string {

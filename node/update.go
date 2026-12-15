@@ -11,7 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
+
 	"runtime"
 	"strconv"
 	"strings"
@@ -19,21 +19,6 @@ import (
 	"one2all/core/distribution"
 	"one2all/core/version"
 )
-
-var releasePattern = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$`)
-
-func releaseNumber(s string) int {
-	m := releasePattern.FindStringSubmatch(s)
-	if m == nil {
-		return -1
-	}
-	v := 0
-	for _, part := range m[1:] {
-		n, _ := strconv.Atoi(part)
-		v = v*100 + n
-	}
-	return v
-}
 
 type nodeAsset struct {
 	Name, Digest, State string
@@ -56,7 +41,7 @@ func latestNode(items []nodeRelease) (string, nodeAsset, error) {
 	var asset nodeAsset
 	best := ""
 	for _, item := range items {
-		if item.Draft || releaseNumber(item.Tag) <= releaseNumber(best) {
+		if item.Draft || version.Number(item.Tag) <= version.Number(best) {
 			continue
 		}
 		for _, a := range item.Assets {
@@ -95,7 +80,9 @@ func nodeMetadata() (string, nodeAsset, error) {
 // Only replace an explicitly confirmed, idle executable. Leave the previous
 // version available and never signal the daemon or rewrite startup settings.
 func installNode(path string, asset nodeAsset, r io.Reader, active func() bool, versioned bool) error {
-	old := path + ".previous"
+	return installWithBackup(path, path+".previous", asset, r, active, versioned)
+}
+func installWithBackup(path, old string, asset nodeAsset, r io.Reader, active func() bool, versioned bool) error {
 	if _, e := os.Lstat(old); !errors.Is(e, os.ErrNotExist) {
 		return fmt.Errorf("请先移走上一次的备份：%s", old)
 	}
@@ -168,7 +155,7 @@ func runUpdate(args []string) error {
 	if e != nil {
 		return e
 	}
-	if releaseNumber(tag) <= releaseNumber(version.Tag) {
+	if version.Number(tag) <= version.Number(version.Tag) {
 		fmt.Println("已是最新版本", version.Tag)
 		return nil
 	}
@@ -189,7 +176,7 @@ func runUpdate(args []string) error {
 	}
 	// Release installers address binaries by version and pin their hashes. Never
 	// replace a file under an old version's name, or break future integrity checks.
-	versioned := releaseNumber(filepath.Base(filepath.Dir(path))) > 0
+	versioned := version.Number(filepath.Base(filepath.Dir(path))) > 0
 	if versioned {
 		path = filepath.Join(filepath.Dir(filepath.Dir(path)), tag, filepath.Base(path))
 	}
@@ -221,7 +208,11 @@ func runUpdate(args []string) error {
 			return e
 		}
 	}
-	if e = installNode(path, a, r, nodeActive, versioned); e != nil {
+	backup := path + ".previous"
+	if _, err := os.Lstat(backup); err == nil {
+		backup += "-" + version.Tag
+	}
+	if e = installWithBackup(path, backup, a, r, nodeActive, versioned); e != nil {
 		return e
 	}
 	fmt.Println("已校验并安装", tag, path)

@@ -74,6 +74,18 @@ func TestPeerSharesOnlineSessionsAndStops(t *testing.T) {
 	peer := connect()
 	defer peer.Close()
 	check(peer)
+	// The watch channel handles a request separately from global keepalives.
+	probe, e := peer.NewSession()
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ok, e := probe.SendRequest("one2all-rtt", true, nil); e != nil || !ok {
+		t.Fatal("watch probe", e)
+	}
+	probe.Close()
+	if path, ok := peer.RemoteAddr().(interface{ PathRTT() time.Duration }); !ok || path.PathRTT() <= 0 {
+		t.Fatal("missing network timing")
+	}
 	again := connect()
 	check(again)
 	again.Close()

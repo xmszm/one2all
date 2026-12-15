@@ -22,24 +22,24 @@ func connectionIssue(err error) (string, string) {
 	case errors.Is(err, online.ErrDenied):
 		return "身份校验失败", "未通过设备身份或签名校验，已停止连接。请核对两端授权及系统时间。"
 	case errors.Is(err, online.ErrInvalid):
-		return "协商无效", "收到无效的连接协商，已停止连接。请检查两端版本及信令设置。"
+		return "协商无效", "收到无效的连接协商，已停止连接。请检查两端版本和连接设置。"
 	case errors.As(err, &fatal):
 		return "授权失败", "电脑拒绝了当前身份，请检查设备授权。"
 	case errors.Is(err, online.ErrOffline):
-		return "电脑未上线", "信令未找到已授权的电脑。请检查电脑节点是否正在运行、两端信令地址是否一致。"
+		return "电脑未上线", "请检查电脑是否已开机，one2all 是否正在运行。"
 	case errors.Is(err, online.ErrBusy):
-		return "信令繁忙", "信令服务繁忙，正在自动重试。"
+		return "服务繁忙", "服务繁忙，正在自动重试。"
 	case errors.Is(err, online.ErrOpenRoute):
-		return "信令未连通", signalError(err, stageConnect)
+		return "寻址失败", signalError(err, stageConnect)
 	case errors.Is(err, online.ErrAnswer):
-		return "电脑未响应", "信令已找到电脑，但未收到协商回复。请检查电脑网络、节点版本和系统时间。"
+		return "电脑未响应", "已找到电脑，但未收到协商回复。请检查电脑网络、节点版本和系统时间。"
 	case errors.Is(err, mesh.ErrCandidates):
 		return "网络地址不可用", "未取得可用的直连地址，请检查手机网络和 VPN 状态。"
 	case errors.Is(err, mesh.ErrExchange):
 		if errors.Is(err, context.DeadlineExceeded) {
-			return "信令超时", "请同步两端系统时间。同一局域网下，请确认两端均已更新，网络允许 UDP 广播和 TCP 2222。"
+			return "协商超时", "请同步两端系统时间。同一局域网下，请确认两端均已更新，网络允许 UDP 广播和 TCP 2222。"
 		}
-		return "信令中断", signalError(err, stageConnect)
+		return "协商中断", signalError(err, stageConnect)
 	case errors.Is(err, errSSHHandshake):
 		return "SSH 未连接", "直连已建立，但 SSH 握手未完成。请检查电脑节点状态。"
 	case errors.Is(err, mesh.ErrConnectivity) || errors.Is(err, mesh.ErrUnavailable):

@@ -48,7 +48,7 @@ func (n node) addr() string {
 		if !strings.HasPrefix(n.Hub, "https://") {
 			return "旧跨网授权 · 需重新邀请"
 		}
-		return "信令 · " + strings.TrimPrefix(n.Hub, "https://")
+		return "已配对电脑"
 	}
 	return net.JoinHostPort(n.Host, strconv.Itoa(n.Port))
 }
@@ -57,6 +57,9 @@ func (n node) addr() string {
 func (n node) id() string {
 	if n.HostKey != "" {
 		return n.HostKey
+	}
+	if n.Host == "" && n.Hub != "" {
+		return "unbound:" + n.Hub
 	}
 	return n.addr()
 }
@@ -257,7 +260,7 @@ func dialRoutes(ctx context.Context, n node, code string, signer ssh.Signer, pee
 	}
 	// A v1 record is not consent to share ICE addresses with a signaling service.
 	if !n.P2P || !strings.HasPrefix(n.Hub, "https://") {
-		return nil, "", fatalError{errors.New("请用信令版重新邀请这台电脑")}
+		return nil, "", fatalError{errors.New("请重新邀请这台电脑")}
 	}
 	direct, err := peer(ctx)
 	if err == nil {
@@ -331,15 +334,18 @@ func authFailure(err error, code string) error {
 // startShell 开一个带终端的会话（默认进入 main，也可以接入指定会话），
 // 把它接到 t 上。会话结束时 exited 收到一个值：true 是电脑上的 shell 自己退出了，
 // false 是连接断了（这时会话还在电脑上跑，重连就回去）。
-func startShell(ctx context.Context, c *ssh.Client, t *term.Terminal, name string) (exited <-chan bool, err error) {
+func startShell(ctx context.Context, c *ssh.Client, t *term.Terminal, name string, quick bool) (exited <-chan bool, err error) {
 	sess, closeSession, err := sessionWithContext(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	cols, rows := t.Size()
-	if err := sess.RequestPty("xterm-256color", rows, cols, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
-		closeSession()
-		return nil, err
+	quick = quick && validSession(name) && cols > 0 && rows > 0 && cols <= 4096 && rows <= 4096
+	if !quick {
+		if err := sess.RequestPty("xterm-256color", rows, cols, ssh.TerminalModes{ssh.ECHO: 1}); err != nil {
+			closeSession()
+			return nil, err
+		}
 	}
 	stdin, err := sess.StdinPipe()
 	if err != nil {
@@ -352,7 +358,10 @@ func startShell(ctx context.Context, c *ssh.Client, t *term.Terminal, name strin
 		return nil, err
 	}
 	sess.Stderr = t
-	if name == "main" {
+	if quick {
+		// One authenticated request for both terminal sizing and attach.
+		err = sess.Start(fmt.Sprintf("one2all attach-window %d %d %s", cols, rows, name))
+	} else if name == "main" {
 		err = sess.Shell()
 	} else if validSession(name) {
 		err = sess.Start("one2all attach " + name)

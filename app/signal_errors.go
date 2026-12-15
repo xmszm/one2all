@@ -66,28 +66,28 @@ func signalError(err error, stage inviteStage) string {
 	case stage == stageApproved:
 		return "未收到电脑的最终确认。先在电脑上执行 one2all signal status 检查授权。"
 	case errors.Is(err, online.ErrInvalid):
-		return "邀请或信令响应无效，请重新生成邀请。"
+		return "邀请无效，请重新生成邀请。"
 	case stage == stageReview:
 		return "配对过程中连接中断，请重新生成短码并检查电脑提示。"
 	case stage != stageConnect:
 		return "配对连接已断开，刚才的命令已失效。请重新生成并复制，保持手机在此页，检查电脑端提示。"
 	case errors.Is(err, online.ErrBusy):
-		return "信令服务繁忙，请稍后重试。"
+		return "服务繁忙，请稍后重试。"
 	case errors.As(err, &dns):
-		return "信令域名解析失败，请检查手机网络和 DNS。"
+		return "网络地址解析失败，请检查手机网络和 DNS。"
 	case errors.As(err, &cert):
-		return "信令证书验证失败，请检查手机时间、域名和服务证书。"
+		return "证书验证失败，请检查手机时间、域名和服务证书。"
 	case errors.As(err, &hs):
 		switch hs.Status {
 		case 429:
-			return "信令请求过多（HTTP 429），请稍后重试。"
+			return "请求过多（HTTP 429），请稍后重试。"
 		case 502, 503, 504:
-			return fmt.Sprintf("信令服务未就绪（HTTP %d），请稍后重试。", hs.Status)
+			return fmt.Sprintf("服务未就绪（HTTP %d），请稍后重试。", hs.Status)
 		}
-		return fmt.Sprintf("WebSocket 握手失败（HTTP %d），请检查信令地址和反向代理。", hs.Status)
+		return fmt.Sprintf("连接失败（HTTP %d），请检查网络和连接设置。", hs.Status)
 	case errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout():
-		return "连接信令超时，服务可能正在唤醒，请稍后重试。"
+		return "连接超时，服务可能正在唤醒，请稍后重试。"
 	default:
-		return "无法连接 Signal v3，请检查手机网络或在设置中测试信令服务。"
+		return "无法连接，请检查手机网络或在设置中测试连接。"
 	}
 }

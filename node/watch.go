@@ -17,12 +17,15 @@ func (srv *server) watch(ch ssh.Channel, args []string) int {
 			every = time.Duration(n) * time.Second
 		}
 	}
+	managed := srv.updater != nil && srv.updater.allowed(srv.phone)
 	enc := json.NewEncoder(ch)
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
 		st := collect(srv.probe.cpuPercent())
 		st.Sessions = srv.sess.list()
+		st.QuickAttach = true
+		st.ManagedUpdate = managed
 		if enc.Encode(st) != nil { // 手机断开了
 			return 0
 		}
