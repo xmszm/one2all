@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][ValidateSet('link','join','pair','help')][string]$Action, [string]$Invitation)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$version = 'v0.8.6'
+$version = 'v0.8.7'
 $base = "https://github.com/xmszm/one2all/releases/download/$version"
 $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($cpu -notin 'AMD64','ARM64') { throw "Unsupported CPU: $cpu" }
@@ -11,7 +11,7 @@ $dir = Join-Path $env:LOCALAPPDATA "Programs\one2all\$version"
 $exe = Join-Path $dir 'one2all.exe'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$expected = if ($cpu -eq 'AMD64') { '114cbe787674c73c877156608b24812db5287029e7158ab8d1856717d8edd975' } else { '6b3e404f242ec1fb2ddb167335246881ec376aff29e2b46be372cdafa0ac076c' }
+$expected = if ($cpu -eq 'AMD64') { '6a80cada5fe32d32bc624b8eb12d3ee11b14354adccf27a4399f02e725b4a15c' } else { 'c1312c6f374322022240ab1cb0feea3303eaa5dad11420f7dc30527e6da9be26' }
 if ($expected -notmatch '^[0-9a-f]{64}$') { throw 'Use the installer from GitHub Releases' }
 if (-not (Test-Path -LiteralPath $exe)) {
     $tmp = Join-Path $dir ([IO.Path]::GetRandomFileName())
