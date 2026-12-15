@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.4",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设备监控新增「测试 P2P 直连」，单独验证信令、UDP 直连和 SSH 身份，不会中断已有局域网会话。\n- 区分信令未连通、电脑未响应和直连失败。新版电脑与 Hub 支持在线登记回执；信令重启时给电脑更长的重连时间。\n- 更新检查增加备用索引，手机可选择第三方加速下载。网络中断后尝试断点续传，完整校验后才允许安装。电脑更新可用 --accelerated。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.4-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24430560,
+        "digest": "sha256:4f44114cdde351ca28bd6479e7ae0f40713226986872793c84bf6c8c9ba49ec8"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.3",
     "draft": false,
     "prerelease": true,

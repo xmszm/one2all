@@ -1,0 +1,45 @@
+[
+  {
+    "tag_name": "v0.8.4",
+    "draft": false,
+    "prerelease": true,
+    "assets": [
+      {
+        "name": "one2all-darwin-amd64",
+        "state": "uploaded",
+        "size": 13580640,
+        "digest": "sha256:d210c1f93b26ff4cf5ae6e486758ce09e382b6e60864064a8f1f795642825e1f"
+      },
+      {
+        "name": "one2all-darwin-arm64",
+        "state": "uploaded",
+        "size": 12658226,
+        "digest": "sha256:dfc8fa6344bce61f0915924d81b855f39305c608738f2d7e00c0846f0e4082a4"
+      },
+      {
+        "name": "one2all-linux-amd64",
+        "state": "uploaded",
+        "size": 13213856,
+        "digest": "sha256:faf376df63265326bbc9a0e8f16e8b2ea46980a01310123046cd62364efe226b"
+      },
+      {
+        "name": "one2all-linux-arm64",
+        "state": "uploaded",
+        "size": 12189856,
+        "digest": "sha256:65b649bffc155e3f85ecdc70dc7f5f6a44d4cf3c877cac729bc85873560f558e"
+      },
+      {
+        "name": "one2all-windows-amd64.exe",
+        "state": "uploaded",
+        "size": 13620736,
+        "digest": "sha256:9ece2fdb04234183a5c252057a01728218a446670adaab3cd9ddf6d294f5b600"
+      },
+      {
+        "name": "one2all-windows-arm64.exe",
+        "state": "uploaded",
+        "size": 12395008,
+        "digest": "sha256:f7e7e4182eb4bdd12f960578955bc1179a53c531a310f165e868e893b791adbd"
+      }
+    ]
+  }
+]

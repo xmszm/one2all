@@ -1,0 +1,184 @@
+[
+  {
+    "tag_name": "v0.8.4",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设备监控新增「测试 P2P 直连」，单独验证信令、UDP 直连和 SSH 身份，不会中断已有局域网会话。\n- 区分信令未连通、电脑未响应和直连失败。新版电脑与 Hub 支持在线登记回执；信令重启时给电脑更长的重连时间。\n- 更新检查增加备用索引，手机可选择第三方加速下载。网络中断后尝试断点续传，完整校验后才允许安装。电脑更新可用 --accelerated。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.4-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24430560,
+        "digest": "sha256:4f44114cdde351ca28bd6479e7ae0f40713226986872793c84bf6c8c9ba49ec8"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.8.3",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 手机和电脑都更新后，已通过信令配对的设备可以在同一 IPv4 局域网内直接互认，无需重新配对。未发现设备再尝试跨网 P2P。\n- 修复两端时钟有偏差时，协商消息被丢弃导致信令超时的问题。不会修改系统时间。\n- 添加电脑直接显示 one2all 加六位短码，不必加 pair。设备列表显示当前局域网地址，不把它保存成独立授权。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.3-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24404544,
+        "digest": "sha256:20c0d9687f43a2c511cffcaa6687f42f69b2bb150d95eac76410414a8aab7835"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.8.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 新版电脑运行 one2all pair，阅读授权说明后只输入一次自己手机的六位短码，默认登录自启。复制的预填命令只需确认一次。\n- 信令握手与本机网络地址收集并行，分开计算协商和直连超时。已有授权不需要重新配对。\n- 电脑列表区分信令超时、电脑未上线、直连失败和授权问题。点「监控」查看具体原因。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24386084,
+        "digest": "sha256:000387c3462dbe77a135cb5518c3a174372c2500d8adc0f5bdf3c0249f5234e4"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.8.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- Windows 跨网配对遇到受支持的旧节点时，先显示程序路径和停机提示。保存工作并输入 upgrade，再核对手机指纹、授权后切换，不必另找旧程序执行 stop。\n- 保留主机密钥和局域网授权。确认切换会结束原终端；取消、短码过期或验证失败不会为配对停止旧节点。\n- 修复用错误版本执行 stop 时误删运行记录的问题。手机、电脑端、Hub 和安装脚本同步更新。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24374400,
+        "digest": "sha256:65bdff6e67005f52332b1c099dbfb1e3a5f1f4e2d11fe172cebe8c3322bd3860"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.8.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 电脑、手机、信令服务和安装脚本统一为 v0.8.0。电脑支持 version、update，监控页可查看新版节点版本。\n- Windows 一键命令兼容 CMD 和 PowerShell。新版电脑可直接运行 one2all 加 6 位短码；核对手机指纹并在电脑授权，手机自动添加。\n- 切回应用时检查连接，等待中的短码在有效期内尝试原码恢复。已开始配对、过期或取消的邀请不自动重发。\n- 更新页只展示可用新版的变化。可直接下载并校验 APK，安装由 Android 系统确认，不再跳转 GitHub。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24374400,
+        "digest": "sha256:223ec0dd7cd12f48414a6763ff9db77f8653fc2e03988bb3bf25cb059bc2644e"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.3",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 第一次使用也能一行安装并配对。内置跨网邀请：Windows PowerShell 用 irm 开头，共 82 个字符；Linux / macOS 用 curl 开头，共 81 个字符。\n- 一键命令信任 GitHub Pages 上的版本化脚本，仍校验电脑端 SHA-256。邀请只在本地传参，不进入下载地址。电脑仍需核对指纹、确认授权。\n- CMD 请用「复制双重校验命令」。已能运行 one2all 的电脑仍可用 40 字符短命令。电脑端和 Hub 沿用 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.3-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24175868,
+        "digest": "sha256:62064ba7fed54b56fc2a7cc2af78c7f8c78733f9a2a1d78f8c39116ab7f14193"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 新电脑也能复制一条较短的安装配对命令，不需要提前装 one2all。Windows 支持 CMD 和 PowerShell，macOS / Linux 使用 curl。\n- 快捷命令从 GitHub 的固定提交下载脚本，脚本校验电脑端 SHA-256。需要在执行前额外验证脚本哈希时，可选「双重校验」。\n- 保留已安装电脑的短命令和双方指纹确认。电脑端及信令协议仍为 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24175804,
+        "digest": "sha256:63bbfa33db2a6a96974aa9a1e54d0cad3fb263a4262807cc17127b7d4dae8608"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 已能运行 one2all 的电脑，直接点「复制短命令」。首次安装另选「复制安装并配对命令」，保留脚本和程序校验。\n- 内置信令可单独测试 WebSocket 握手。邀请创建时延长冷启动等待，遇到临时网关错误会有限重试。\n- 区分域名、证书、超时、配对中断和授权保存失败。邀请生成后不会自动替换命令。电脑端和 Hub 沿用 v0.7.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24174168,
+        "digest": "sha256:caa0842c9f09b0499cfcf84b6860d8ec8c70b2e46d6f16c400ea24ef2ad2e291"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.7.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 移除 MQTT 方案。跨网络改用免账号 WSS 信令，一次性邀请、双端指纹确认，不提供业务中继。\n- 每对设备使用独立寻址密钥。电脑保存长期授权，断开后重新协商直连；信令不提供全局设备列表。\n- 保留内置和自定义地址。迁移 v3 服务无需重新授权，旧版 MQTT 设备需用新节点重新邀请。已有局域网配对保留。\n- 内置地址需要运营方完成域名解析和公网部署。可先使用局域网或自建 Signal v3。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.7.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24158296,
+        "digest": "sha256:b7f1e9f6c51c0eecb137028dadc5e33d4e096a537e5dea47bc42466985a923c1"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.6.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设置 → 信令服务 → one2all：预填 mqtt.xmszm.top:8883 和手机账号 phone，服务部署后只需输入密码。\n- 自定义新增 flespi 预设，填写手机 ACL Token ID 和 Key；保留通用 MQTT、临时 Hub 和原有设置。\n- 保存后添加电脑直接生成邀请，无需重复填写。已有设备不自动迁移。电脑端沿用 v0.6.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24496412,
+        "digest": "sha256:7ae7807b6ce42d01ec398fb7e65685a929e0745b3a294709ccd2d8515d032213"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.6.1",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 设置新增「信令服务」，可以为新邀请选择 MQTT 常驻或自建 Hub 临时共享，测试通过后保存。\n- 可恢复原有设置。切换默认信令不改已有电脑的地址、授权或会话；不会自动迁移或关闭旧服务。\n- 电脑节点与 Hub 继续使用 v0.6.0。新增自建 Mosquitto 的配置模板和部署说明。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.1-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24485240,
+        "digest": "sha256:cb6f589e1fc4c9e103e1c858ce000614793b687e0930603cafb0743e93d0f331"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.6.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 添加电脑新增 MQTT。使用自有 TLS 服务和独立客户端账号，双端核对指纹后长期授权。电脑可用 one2all mqtt off 撤销。\n- 常驻节点的 MQTT 与已配对局域网共用终端会话。终端、监控和 Agent 可复用 SSH 连接，断线后尝试恢复原会话。没有业务中继。\n- Windows 安装命令兼容 CMD 和 PowerShell，Mac / Linux 共用 curl。已有节点可直接复制短命令。旧版节点不会被自动停止。\n- 旧版 HTTPS Hub 仍使用前台临时共享。此版未完成公网蜂窝网络和所有系统的真机验证。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.6.0-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24437656,
+        "digest": "sha256:81e1e4c191b7cb0ee7a1084f969c925f1b415e2597ee04e1b428b1721a1f97c0"
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.5.2",
+    "draft": false,
+    "prerelease": true,
+    "body": "- Android 包名改为 io.github.xmszm.one2all，使用独立发布签名。此版与 v0.5.1 及更早版本并存，不能覆盖安装。\n- 手机身份、电脑配对和设置不自动迁移。请保留旧版；自建 Hub 仍认原管理员指纹。\n- 新旧包分别检查更新。电脑端和 Hub 沿用 v0.5.0。未进行小米开发者认证，尚未确认高风险提示原因。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.5.2-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24038428,
+        "digest": "sha256:4d759ebcbed8f0ad5ad6ec0fd1179cf6095e64d55eaa66c2f830ae0466415e55"
+      }
+    ]
+  }
+]
