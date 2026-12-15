@@ -48,3 +48,5 @@ The pairing sheet uses native ui.Text for the executable short command. Existing
 Connection testing uses a native button and secondary status text in monitoring. Use a native mobile.ListRow and Switch for opt-in download acceleration, disclose the third-party host and keep the current progress and system-confirmation flow.
 
 Device monitoring: native Button and AlertDialog for explicit desktop update approval, Text for verified live version and inline feedback, Row/Column for metric alignment. Keep endpoint names out of default settings, invitations, device rows, migration prompts and error messages.
+
+Desktop update approval reuses the native AlertDialog and existing Button. Inline Text reports session retention only when the live node advertises the capability; older nodes still require closing sessions.

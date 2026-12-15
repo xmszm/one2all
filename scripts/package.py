@@ -4,14 +4,24 @@ import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 import quick_install
 
-quick_revision = '7'
+quick_revision = '8'
 root = Path(__file__).resolve().parents[1]
 config = json.loads((root/'app/mygo.json').read_text(encoding='utf8'))
 version = config['version']
-if not re.fullmatch(r'\d+\.\d+\.\d+', version):
-    sys.exit('Invalid version')
+
+# Base 100 per field, matching core/version.Number and Android versionCode.
+def next_version(value):
+    if not re.fullmatch(r'(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)', value):
+        raise ValueError('Expected X.Y.Z without leading zeros, Y and Z in 0..99')
+    major, minor, patch = map(int, value.split('.'))
+    carry, patch = divmod(patch + 1, 100)
+    carry, minor = divmod(minor + carry, 100)
+    if major + carry > 99999:
+        raise ValueError('Release version range exhausted')
+    return f'{major + carry}.{minor}.{patch}'
+
+next_version(version)  # Reject non-canonical build and output paths early.
 out = root/'dist'/('v'+version)
-out.mkdir(parents=True, exist_ok=True)
 apk_name = f"{config['android']['identifier']}-{version}-android-arm64.apk"
 
 def digest(p):
@@ -19,6 +29,14 @@ def digest(p):
 
 def check_version():
     tag = 'v'+version
+    # Rebuilding the current tag is allowed locally. New releases must be
+    # exactly one step after both published indexes, not a feature-based jump.
+    for index in ('nodes.json', 'android-one2all.json'):
+        path = root/'updates'/index
+        if path.exists():
+            current = json.loads(path.read_text(encoding='utf8'))[0]['tag_name']
+            if tag != current and tag != 'v'+next_version(current.removeprefix('v')):
+                sys.exit(f'{index}: expected v{next_version(current[1:])} after {current}, not {tag}')
     if f'const Tag = "{tag}"' not in (root/'core/version/version.go').read_text(encoding='utf8'):
         sys.exit('core/version and Android versions differ')
     for name in ('install.sh', 'install.ps1', 'install-hub.sh'):
@@ -27,6 +45,7 @@ def check_version():
 
 def build_nodes():
     check_version()
+    out.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for system in ['windows', 'linux', 'darwin']:
         for arch in ['amd64', 'arm64']:
@@ -167,7 +186,9 @@ def android(app, destination):
     (destination/'SHA256SUMS.txt').write_text(''.join(lines),encoding='ascii',newline='\n')
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['nodes']:
+    if sys.argv[1:] == ['next']:
+        print('v'+next_version(version))
+    elif sys.argv[1:] == ['nodes']:
         build_nodes()
     elif len(sys.argv)==3 and sys.argv[1]=='pin-installers' and re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',sys.argv[2]):
         pin_installers(root/'dist'/sys.argv[2])
@@ -180,4 +201,4 @@ if __name__ == '__main__':
     elif sys.argv[1:] in (['index','preview'],['index','stable']):
         index(sys.argv[2]=='preview')
     else:
-        sys.exit('Usage: python scripts/package.py nodes | pin-installers vX.Y.Z | android-metadata vX.Y.Z | android | android-release | index preview | index stable')
+        sys.exit('Usage: python scripts/package.py next | nodes | pin-installers vX.Y.Z | android-metadata vX.Y.Z | android | android-release | index preview | index stable')

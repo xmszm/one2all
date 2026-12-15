@@ -393,7 +393,7 @@ func (srv *server) serveOwner(ctx, connections context.Context, owner signalOwne
 	g := owner.Binding.Grant
 	// Never expose LAN password pairing to the online listener. Only the process,
 	// PTY table and probe are shared, not the authentication configuration.
-	peer := &server{cfg: onlineSSH(key, g.AdminID()), pools: srv.pools, probe: srv.probe, shell: srv.shell, updater: srv.updater}
+	peer := &server{cfg: onlineSSH(key, g.AdminID()), pools: srv.pools, probe: srv.probe, shell: srv.shell, updater: srv.updater, host: srv.host}
 	link := online.Direct{Client: online.Client{Hub: owner.Address, Key: key}, Binding: owner.Binding}
 	answer := peer.meshHandler(connections, mesh.Options{STUN: mesh.PublicSTUN})
 	delay := time.Second

@@ -5,11 +5,9 @@ package main
 // 并设为登录后自动启动。one2all link 也走这里。
 
 import (
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,7 +122,11 @@ func killPID(name string) bool {
 		return false
 	}
 	if current, err := os.ReadFile(p); err == nil && string(current) == string(b) {
-		_ = os.Remove(p)
+		if name == "node.pid" {
+			_ = os.Rename(p, p+".stopped")
+		} else {
+			_ = os.Remove(p)
+		}
 	}
 	return true
 }
@@ -133,43 +135,6 @@ const (
 	restartMin = time.Second
 	restartMax = 30 * time.Second
 )
-
-// runDaemon 是看门狗：运行针，针退出了就等一会儿再起。连续很快退出时
-// 等得越来越久（最多 30 秒）；针稳定跑过一分钟，就从 1 秒重新算。
-func runDaemon(args []string) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	writePID("daemon.pid")
-	log.Printf("看门狗已启动（进程 %d），针退出会自动重启", os.Getpid())
-	delay := restartMin
-	for {
-		// The managed child writes exactly one canonical version tag on an
-		// intentional update exit. Unexpected exits continue the normal watchdog loop.
-		var next bytes.Buffer
-		cmd := exec.Command(exe, append([]string{"node", "-managed"}, args...)...)
-		cmd.Stdout, cmd.Stderr = &next, os.Stderr
-		if home, err := os.UserHomeDir(); err == nil {
-			cmd.Dir = home
-		}
-		began := time.Now()
-		err := cmd.Run()
-		if err == nil && next.Len() > 0 {
-			if e := restartUpdated(exe, args, strings.TrimSpace(next.String())); e == nil {
-				return nil
-			} else {
-				log.Printf("新版看门狗未启动：%v", e)
-			}
-		}
-		if time.Since(began) > time.Minute {
-			delay = restartMin
-		}
-		log.Printf("针退出了（%v），%v 后重启", err, delay)
-		time.Sleep(delay)
-		delay = min(delay*2, restartMax)
-	}
-}
 
 func runStart(args []string) error {
 	fs := flag.NewFlagSet("start", flag.ExitOnError)
@@ -245,4 +210,16 @@ func enableAutostart(o nodeOptions) error {
 	}
 	fmt.Println("已设为登录后自动启动（取消：one2all autostart off）。")
 	return nil
+}
+
+// If a different version is still hosting a session, only the worker matches
+// this CLI's path. Its supervisor checks this marker instead of being killed.
+func explicitStop(dir string, pid int) bool {
+	p := filepath.Join(dir, "node.pid.stopped")
+	raw, e := os.ReadFile(p)
+	if e != nil || pid <= 0 || strings.TrimSpace(string(raw)) != strconv.Itoa(pid) {
+		return false
+	}
+	_ = os.Remove(p)
+	return true
 }

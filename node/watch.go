@@ -23,7 +23,8 @@ func (srv *server) watch(ch ssh.Channel, args []string) int {
 	defer t.Stop()
 	for {
 		st := collect(srv.probe.cpuPercent())
-		st.Sessions = srv.sess.list()
+		st.Sessions = srv.listSessions()
+		st.PersistentHost = srv.host != nil
 		st.QuickAttach = true
 		st.ManagedUpdate = managed
 		if enc.Encode(st) != nil { // 手机断开了

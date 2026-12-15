@@ -57,7 +57,7 @@ func updateResult(r version.Upgrade) string {
 	case "current":
 		return "电脑端已是最新版本"
 	case "tasks":
-		return "电脑上还有终端或传输任务。请保存工作并退出会话后再试。"
+		return "电脑有未完成的命令或传输，请等待任务结束后重试。"
 	case "busy":
 		return "电脑正在处理另一次更新，请稍后重试。"
 	case "metadata":
@@ -107,8 +107,8 @@ func desktopVersions(m *monitor, run func(context.Context, node, string) (versio
 		if busy.Peek() || !m.online.Peek() || from == "" || !st.ManagedUpdate || !n.V3 || tag != "" && (tag != target.Peek() || version.Number(tag) <= version.Number(from)) {
 			return
 		}
-		if tag != "" && len(st.Sessions) > 0 {
-			message.Set("请先保存工作并退出电脑上的终端会话。仅断开连接不会结束会话。")
+		if tag != "" && !st.PersistentHost && len(st.Sessions) > 0 {
+			message.Set("这台电脑尚未启用独立会话。首次迁移前请保存工作并退出终端，断开连接不会结束会话。")
 			return
 		}
 		target.Set("")
@@ -188,6 +188,10 @@ func desktopVersions(m *monitor, run func(context.Context, node, string) (versio
 				})
 			})
 		})
+		ui.Show(func() bool {
+			st := m.status.Get()
+			return m.online.Get() && st != nil && st.PersistentHost && st.ManagedUpdate && message.Get() == ""
+		}, func() { ui.Text("升级时保留终端会话").Style(secondary) })
 		ui.Show(func() bool { return message.Get() != "" }, func() { ui.Text(message).Style(secondary, s.BreakAll(true)) })
 		ui.Show(func() bool { return m.online.Get() && !available() }, func() {
 			ui.Text(func() string {
@@ -199,7 +203,11 @@ func desktopVersions(m *monitor, run func(context.Context, node, string) (versio
 		})
 	})
 	ui.AlertDialog(confirm, "升级电脑端？", func() string {
-		return m.name + " · " + current() + " → " + target.Get() + "（含预览版）\n电脑将下载并验证安装包，重启 one2all，并同步原有登录启动项。连接会短暂中断。有终端或传输任务时不会升级。"
+		note := "当前版本不支持保留终端，升级前请保存并退出会话。"
+		if st := m.status.Get(); st != nil && st.PersistentHost {
+			note = "终端里的程序会继续运行。连接会短暂中断，文件传输或临时命令运行时不会升级。"
+		}
+		return m.name + " · " + current() + " → " + target.Get() + "（含预览版）\n" + note + "\n电脑验证安装包后会切换版本并同步原有登录启动项。"
 	}, ui.AlertButton{Label: "取消"}, ui.AlertButton{Label: "确认升级", OnClick: func() {
 		if tag := target.Peek(); tag != "" {
 			start(tag)

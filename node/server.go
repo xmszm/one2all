@@ -28,6 +28,7 @@ import (
 )
 
 type server struct {
+	host      ssh.Conn
 	updater   *nodeUpdater
 	phone     string
 	discovery bool
@@ -55,6 +56,7 @@ func runNode(args []string) error {
 	fs := flag.NewFlagSet("node", flag.ExitOnError)
 	listen := fs.String("listen", ":2222", "SSH 监听地址")
 	shellFlag := fs.String("shell", "", "终端使用的 shell（默认 $ONE2ALL_SHELL；Windows 上是 pwsh/powershell，其他系统是 $SHELL）")
+	hosted := fs.Bool("hosted", false, "使用看门狗的独立会话进程")
 	managed := fs.Bool("managed", false, "由 one2all 看门狗管理")
 	pairFlag := fs.Bool("pair", false, "开启 10 分钟配对：手机把配对码当密码登录一次，针就记住手机的公钥")
 	fs.Parse(args)
@@ -76,6 +78,17 @@ func runNode(args []string) error {
 	defer cancel()
 	if *managed && !*pairFlag {
 		srv.updater = &nodeUpdater{dir: dir, host: key, pools: srv.pools, metadata: nodeMetadata, install: stageDesktop, finish: func(tag string) { fmt.Println(tag); ln.Close() }}
+	}
+	if *hosted {
+		if srv.updater == nil {
+			ln.Close()
+			return errors.New("需要后台模式")
+		}
+		if e := srv.bindHost(key, ln); e != nil {
+			ln.Close()
+			return e
+		}
+		defer srv.host.Close()
 	}
 	go srv.watchOwner(ctx, dir, key)
 	writePID("node.pid")
@@ -195,7 +208,7 @@ func (srv *server) forPhone(fp string) *server {
 		v, _ := srv.pools.LoadOrStore(fp, table)
 		table = v.(*sessions)
 	}
-	return &server{sess: table, probe: srv.probe, shell: srv.shell, updater: srv.updater, phone: fp}
+	return &server{sess: table, probe: srv.probe, shell: srv.shell, updater: srv.updater, phone: fp, host: srv.host}
 }
 func (srv *server) handleConn(nc net.Conn) {
 	defer nc.Close()
@@ -278,7 +291,12 @@ func (srv *server) handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 		case "shell":
 			if !started {
 				p, e := pt, env
-				start = func() int { return srv.work(func() int { return srv.shellReq(ch, p, e, winch) }) }
+				start = func() int {
+					if p != nil && srv.host != nil {
+						return srv.shellReq(ch, p, e, winch)
+					}
+					return srv.work(func() int { return srv.shellReq(ch, p, e, winch) })
+				}
 			}
 		case "exec":
 			var r struct{ Command string }
@@ -325,6 +343,9 @@ func (srv *server) execReq(ch ssh.Channel, command string, pt *ptyReq, env []str
 		if f[1] == "upgrade" && pt == nil {
 			return writeJSON(ch, srv.upgrade(f[2:]))
 		}
+		if srv.host != nil && (f[1] == "attach" || f[1] == "attach-window") {
+			return srv.internal(ch, f[1], f[2:], pt, env, winch)
+		}
 		if f[1] == "watch" {
 			return srv.watch(ch, f[2:])
 		}
@@ -346,10 +367,10 @@ func (srv *server) internal(ch ssh.Channel, name string, args []string, pt *ptyR
 		return 0
 	case "status":
 		st := collect(srv.probe.cpuPercent())
-		st.Sessions = srv.sess.list()
+		st.Sessions = srv.listSessions()
 		return writeJSON(ch, st)
 	case "sessions":
-		return writeJSON(ch, srv.sess.list())
+		return writeJSON(ch, srv.listSessions())
 	case "attach-window":
 		if pt != nil || len(args) != 3 || len(args[2]) > 96 {
 			return 2
@@ -378,7 +399,7 @@ func (srv *server) internal(ch ssh.Channel, name string, args []string, pt *ptyR
 			fmt.Fprintln(ch.Stderr(), "用法: one2all kill <会话名>")
 			return 2
 		}
-		if !srv.sess.kill(args[0]) {
+		if !srv.killSession(args[0]) {
 			fmt.Fprintf(ch.Stderr(), "没有会话 %q\n", args[0])
 			return 1
 		}
@@ -400,6 +421,9 @@ func writeJSON(w io.Writer, v any) int {
 // attach 把通道接到一个保持运行的会话。通道断开只是离开会话，
 // 会话里的程序继续跑；会话里的 shell 退出时，把退出码带回去。
 func (srv *server) attach(ch ssh.Channel, name string, pt *ptyReq, env []string, winch <-chan winSize) int {
+	if srv.host != nil {
+		return srv.hostedAttach(ch, name, pt, env, winch)
+	}
 	s, err := srv.sess.get(name, pt.cols, pt.rows, env)
 	if err != nil {
 		fmt.Fprintln(ch.Stderr(), "启动会话失败:", err)

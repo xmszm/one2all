@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -18,7 +17,7 @@ import (
 )
 
 // Shared by every transport and phone on one supervised node. Routine watches
-// never block upgrades. Anything that can run a job holds the read side.
+// never block upgrades. Only worker-owned tasks hold the read side; hosted PTYs survive replacement.
 type nodeUpdater struct {
 	dir      string
 	host     ssh.Signer
@@ -50,9 +49,9 @@ func (u *nodeUpdater) allowed(phone string) bool {
 	owner, e := readOwner(raw, u.host)
 	return e == nil && owner.Binding.Grant.AdminID() == phone
 }
-func (u *nodeUpdater) idle() bool {
+func idlePools(pools *sync.Map) bool {
 	idle := true
-	u.pools.Range(func(_, value any) bool {
+	pools.Range(func(_, value any) bool {
 		table := value.(*sessions)
 		table.mu.Lock()
 		idle = len(table.m) == 0
@@ -104,14 +103,14 @@ func (s *server) upgrade(args []string) version.Upgrade {
 		reply.Result = "tasks"
 		return reply
 	}
-	idle := u.idle()
+	idle := idlePools(u.pools)
 	u.work.Unlock()
 	if !idle {
 		reply.Result = "tasks"
 		return reply
 	}
 	// Download without freezing input. Close admission and check every phone's
-	// detached sessions and the local grant again immediately before the swap.
+	// worker-local sessions and the local grant again immediately before the swap.
 	locked := false
 	reply.Result = "install"
 	err := u.install(tag, asset, func() bool {
@@ -120,7 +119,7 @@ func (s *server) upgrade(args []string) version.Upgrade {
 			return true
 		}
 		locked = u.work.TryLock()
-		if !locked || !u.idle() {
+		if !locked || !idlePools(u.pools) {
 			reply.Result = "tasks"
 			return true
 		}
@@ -187,7 +186,7 @@ func stageDesktop(tag string, a nodeAsset, blocked func() bool) error {
 		if target != path {
 			return errors.Join(errors.New("新版启动校验失败"), os.Remove(target))
 		}
-		return errors.Join(errors.New("新版启动校验失败"), os.Rename(target, target+".failed-"+tag), os.Rename(backup, path))
+		return errors.Join(errors.New("新版启动校验失败"), restoreExecutable(path, backup, tag))
 	}
 	return nil
 }
@@ -196,33 +195,4 @@ func matchesRelease(file, tag string) bool {
 	defer stop()
 	b, e := exec.CommandContext(ctx, file, "version").Output()
 	return e == nil && strings.TrimSpace(string(b)) == "one2all "+tag
-}
-func restartUpdated(exe string, args []string, tag string) error {
-	if version.Number(tag) <= version.Number(version.Tag) {
-		return errors.New("更新版本无效")
-	}
-	exe, e := filepath.EvalSymlinks(exe)
-	if e != nil {
-		return e
-	}
-	next := desktopPath(exe, tag)
-	if !matchesRelease(next, tag) {
-		return errors.New("新版校验未通过")
-	}
-	loginArgs := append([]string{"start"}, args...)
-	if next != exe {
-		if e = moveLogin(exe, next, loginArgs); e != nil {
-			return fmt.Errorf("无法切换已有登录项: %w", e)
-		}
-	}
-	cmd := exec.Command(next, append([]string{"daemon"}, args...)...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if e = cmd.Start(); e != nil {
-		if next != exe {
-			_ = moveLogin(next, exe, loginArgs)
-		}
-		return e
-	}
-	_ = cmd.Process.Release()
-	return nil
 }

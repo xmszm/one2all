@@ -114,3 +114,44 @@ func TestSSHLatencyReportsPeak(t *testing.T) {
 		}
 	})
 }
+
+func TestDesktopUpdateWithRunningTerminal(t *testing.T) {
+	for _, hosted := range []bool{false, true} {
+		m := newMonitor(node{Name: "电脑", V3: true, HostKey: "pin", Hub: online.DefaultHub})
+		m.push(&status.Status{Version: "v0.8.6", PersistentHost: hosted, ManagedUpdate: true, Sessions: []status.Session{{Name: "work"}}})
+		applied := make(chan string, 1)
+		tt := ui.NewTester(func() {
+			desktopVersions(m, func(_ context.Context, _ node, tag string) (version.Upgrade, error) {
+				r := version.Upgrade{Running: "v0.8.6", Target: "v0.8.7", Result: "available"}
+				if tag != "" {
+					applied <- tag
+					r.Result = "restarting"
+				}
+				return r, nil
+			})
+		}, 390, 810)
+		defer tt.Close()
+		tt.Frame()
+		press(t, tt, "检查更新")
+		for end := time.Now().Add(time.Second); !tt.HasText("升级电脑端") && time.Now().Before(end); {
+			tt.Frame()
+		}
+		press(t, tt, "升级电脑端")
+		if tt.HasText("终端里的程序会继续运行") != hosted {
+			t.Fatal(tt.Texts())
+		}
+		press(t, tt, "确认升级")
+		if hosted {
+			select {
+			case tag := <-applied:
+				if tag != "v0.8.7" {
+					t.Fatal(tag)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("upgrade skipped")
+			}
+		} else if !tt.HasText("首次迁移") || len(applied) != 0 {
+			t.Fatal(tt.Texts())
+		}
+	}
+}
