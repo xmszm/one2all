@@ -94,14 +94,21 @@ func TestSignalSettings(t *testing.T) {
 func TestSignalCancelDoesNotSave(t *testing.T) {
 	a, tt := screen(t)
 	defer tt.Close()
-	stopped := make(chan struct{})
-	a.network.check = func(ctx context.Context, _ string) error { <-ctx.Done(); close(stopped); return nil }
+	started, stopped := make(chan struct{}), make(chan struct{})
+	a.network.check = func(ctx context.Context, _ string) error { close(started); <-ctx.Done(); close(stopped); return nil }
 	press(t, tt, "设置")
 	press(t, tt, "连接设置")
 	press(t, tt, "自定义")
 	press(t, tt, "自定义地址")
 	tt.Type("https://demo.test")
 	press(t, tt, "测试并保存")
+	// Cancellation before withWakeRetry enters the check is also valid, but
+	// this test specifically needs an in-flight call to return a late result.
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("check did not start")
+	}
 	press(t, tt, "取消测试")
 	select {
 	case <-stopped:

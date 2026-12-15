@@ -113,6 +113,10 @@ one2all stop             结束后台节点及其会话
 
 手机列表中移除设备不等于电脑撤权。撤权、卸载和故障处理见 [SECURITY.md](SECURITY.md)。
 
+## 直连实验（独立工具）
+
+[one2all Lab](lab/README.md) 可对比 WebRTC、ICE + QUIC、ICE + KCP 的 IPv4 直连。仅测试随机数据回显，不会打开电脑终端、修改正式设备或改变当前应用的连接方式。
+
 ## 从源码构建
 
 需要 Go 1.27.5 或更新版本。四个模块通过本地 `replace` 共享 `core`，请克隆完整仓库。以下为 Bash 示例：

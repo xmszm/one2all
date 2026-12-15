@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pion/ice/v4"
+	"github.com/pion/transport/v5"
 	"github.com/pion/webrtc/v4"
 	"one2all/core/online"
 )
@@ -37,6 +38,8 @@ type Options struct {
 	// Empty uses only host candidates. Set independently on consenting peers.
 	STUN         string
 	LoopbackOnly bool // restrict both sides to loopback for isolated tests
+	IPv4Only     bool
+	LoopbackNet  transport.Net // Optional impairment fixture, only for isolated tests.
 }
 
 type peer struct {
@@ -57,7 +60,17 @@ func (o Options) newPeer() (*peer, error) {
 	se.EnableDataChannelBlockWrite(true)
 	se.SetSCTPMaxMessageSize(chunk)
 	se.SetSCTPMaxReceiveBufferSize(1 << 20)
-	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
+	networks := []webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6}
+	if o.IPv4Only {
+		networks = networks[:1]
+	}
+	if o.LoopbackNet != nil {
+		if !o.LoopbackOnly {
+			return nil, ErrUnavailable
+		}
+		se.SetNet(o.LoopbackNet)
+	}
+	se.SetNetworkTypes(networks)
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	se.SetSTUNGatherTimeout(1500 * time.Millisecond)
 	se.SetICETimeouts(5*time.Second, 8*time.Second, 2*time.Second)

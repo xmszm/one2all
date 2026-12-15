@@ -1,0 +1,12 @@
+{
+  "name": "one2all Lab",
+  "identifier": "io.github.xmszm.one2all.lab",
+  "version": "0.8.7",
+  "icon": "../app/resources/icon.png",
+  "out": "build",
+  "android": {
+    "identifier": "io.github.xmszm.one2all.lab",
+    "minSdk": 26,
+    "adaptiveIcon": {"foreground": "../app/resources/icon-foreground.png", "background": "#FFFFFF"}
+  }
+}
