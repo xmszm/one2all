@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.6",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 后台节点由独立进程托管终端。启用后从手机升级电脑端，终端任务继续运行，连接可自动恢复。首次从旧版迁移仍需先保存并退出终端。\n- 监控页说明当前电脑是否支持保留会话。文件传输和临时命令仍会阻止切换；新版节点启动确认失败时尝试回滚。\n- 版本号按百进制顺延：0.8.9 后是 0.8.10，0.8.99 后是 0.9.0。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.6-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24487520,
+        "digest": "sha256:9a19d6202d924cff651404d199785ad7da2c3fa87f7330892c1eb674835d3c0d"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.5",
     "draft": false,
     "prerelease": true,

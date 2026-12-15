@@ -1,44 +1,44 @@
 [
   {
-    "tag_name": "v0.8.5",
+    "tag_name": "v0.8.6",
     "draft": false,
     "prerelease": true,
     "assets": [
       {
         "name": "one2all-darwin-amd64",
         "state": "uploaded",
-        "size": 13614032,
-        "digest": "sha256:98855b170fcc9c1adbcbe70b387b445638967f8ca64a9a0a8a5c317d8f6844af"
+        "size": 13689536,
+        "digest": "sha256:e6944ed890d60df464b22441d92a87845f5e13d7eec6b63a185c786c8f756571"
       },
       {
         "name": "one2all-darwin-arm64",
         "state": "uploaded",
-        "size": 12675362,
-        "digest": "sha256:35e53cff6b89b37ab31870b3b955e8c344f7bc89921a0504733df91b3800159c"
+        "size": 12759698,
+        "digest": "sha256:c9b0f4e3f98781e93638b928e84d2f62408bea573f18d535bcd4a33daebac927"
       },
       {
         "name": "one2all-linux-amd64",
         "state": "uploaded",
-        "size": 13242528,
-        "digest": "sha256:a90db75fec33f2194e6fd7ebfabdfad3a00b4c21131f413b676853f86853d54d"
+        "size": 13316256,
+        "digest": "sha256:ac8de5c584a5ff3ebdcab6daaa8941315b41ab554afc3118b5fdf03cad6ab060"
       },
       {
         "name": "one2all-linux-arm64",
         "state": "uploaded",
         "size": 12320928,
-        "digest": "sha256:f6ec9077e641d3b0e648b8c552c721041eadcea7c83a7d877ce4a590e2c41fed"
+        "digest": "sha256:37701372ca32c08bc0653de72ab641d097ea60dd9c7b846c3cd93f6d6b179b16"
       },
       {
         "name": "one2all-windows-amd64.exe",
         "state": "uploaded",
-        "size": 13655040,
-        "digest": "sha256:f6d5c09bfeb002184c7111122c0405ae98da3d9056e8c1e30a6f6f20bda88393"
+        "size": 13731840,
+        "digest": "sha256:114cbe787674c73c877156608b24812db5287029e7158ab8d1856717d8edd975"
       },
       {
         "name": "one2all-windows-arm64.exe",
         "state": "uploaded",
-        "size": 12425216,
-        "digest": "sha256:debd70470e1fef84389d23a74ae082c56fa830321b10f18034af40434c3d9a36"
+        "size": 12494336,
+        "digest": "sha256:6b3e404f242ec1fb2ddb167335246881ec376aff29e2b46be372cdafa0ac076c"
       }
     ]
   }
