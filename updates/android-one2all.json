@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.7",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 在电脑主动执行 one2all update 即更新，无需再输入 yes。只想查询时使用 one2all update --check。不会自动停止运行中的节点。\n- 安装包下载中断时可尝试 GitHub 官方 API 备用线路，继续核对文件大小、下载区间及 SHA-256。\n- 电脑显示下载进度，网络中断后再次执行可续传；旧备份不会被覆盖。手机远程升级仍需确认。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.7-android-arm64.apk",
+        "state": "uploaded",
+        "size": 24493412,
+        "digest": "sha256:1db3804a79e49a57d513153fc9455f9fd0c292a56e06fb4c2ceadaf5f644d5dc"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.6",
     "draft": false,
     "prerelease": true,
