@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.8",
+    "draft": false,
+    "prerelease": true,
+    "body": "- 已配对的设备仍优先走局域网。新版手机和电脑跨网时优先使用 IPv4 ICE + QUIC，不需要公网 IP 或重新配对。\n- 旧版设备仍可使用 WebRTC。QUIC 路径不可用时可重新协商一次 WebRTC 直连，不增加数据中继。\n- 设备列表、终端和监控显示实际线路。点「测试 P2P 直连」可单独检查传输协议和 SSH 身份。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.8-android-arm64.apk",
+        "state": "uploaded",
+        "size": 26031296,
+        "digest": "sha256:001b8706fdd93e89ef31c6c30d61d1f794582fbb1a23d671b7652a0aed967824"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.7",
     "draft": false,
     "prerelease": true,
