@@ -1,44 +1,44 @@
 [
   {
-    "tag_name": "v0.8.7",
+    "tag_name": "v0.8.8",
     "draft": false,
     "prerelease": true,
     "assets": [
       {
         "name": "one2all-darwin-amd64",
         "state": "uploaded",
-        "size": 13697968,
-        "digest": "sha256:b031d4e09bbe5b98fba91a8a189f8a1408c337dbdc2c196cbb8a79c21d8fcc66"
+        "size": 15185872,
+        "digest": "sha256:88d7eef597c2225c60d7afd50d2aae2a9e9b3e9e295cb414d9d9bd433d598cb4"
       },
       {
         "name": "one2all-darwin-arm64",
         "state": "uploaded",
-        "size": 12759970,
-        "digest": "sha256:eb40123e6292348234d872e97067a576714cabe04c033eab0ae5b171b5c871b4"
+        "size": 14152178,
+        "digest": "sha256:786c6d15888a4608a0bf921a0c1f578d9685701e31453f0450e309b873de764d"
       },
       {
         "name": "one2all-linux-amd64",
         "state": "uploaded",
-        "size": 13328544,
-        "digest": "sha256:0b10a753acc5392f9b7f62f9612c1359753f9510c48b63f3f6d16141bf9572b7"
+        "size": 14799008,
+        "digest": "sha256:9ea156a46087ff8c8362db7854c97d962f685d7fb6751302eea7db66689126fb"
       },
       {
         "name": "one2all-linux-arm64",
         "state": "uploaded",
-        "size": 12320928,
-        "digest": "sha256:e8ca38ee1ee080ca0b28b9c245636dd1ec6fa01073adb9ebfa90e1817da70c6c"
+        "size": 13697184,
+        "digest": "sha256:ac025c33cbbcc888ea6e58d35f32b2d16e6d865f83798d87b6aeb9e383f378a5"
       },
       {
         "name": "one2all-windows-amd64.exe",
         "state": "uploaded",
-        "size": 13742080,
-        "digest": "sha256:6a80cada5fe32d32bc624b8eb12d3ee11b14354adccf27a4399f02e725b4a15c"
+        "size": 15190528,
+        "digest": "sha256:e641ca062bc4e5bc10bd8880f6b65efae6c5c5b174adc0a3ec1dbe3ecd5dadd1"
       },
       {
         "name": "one2all-windows-arm64.exe",
         "state": "uploaded",
-        "size": 12503040,
-        "digest": "sha256:c1312c6f374322022240ab1cb0feea3303eaa5dad11420f7dc30527e6da9be26"
+        "size": 13832192,
+        "digest": "sha256:b915c913e3dddc27b178a8366333c18f5a047491129a94d50b60c00fbb837718"
       }
     ]
   }
