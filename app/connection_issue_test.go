@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -73,11 +74,11 @@ func TestPeerProbeDoesNotReplaceMonitor(t *testing.T) {
 	m.push(&status.Status{Time: time.Now()})
 	started := make(chan struct{}, 1)
 	stopped := make(chan struct{})
-	test := func(ctx context.Context, target node) error {
+	test := func(ctx context.Context, target node) (string, error) {
 		started <- struct{}{}
 		<-ctx.Done()
 		close(stopped)
-		return ctx.Err()
+		return "", ctx.Err()
 	}
 	tt := ui.NewTester(func() { peerProbe(m, test) }, 390, 380)
 	defer tt.Close()
@@ -96,6 +97,43 @@ func TestPeerProbeDoesNotReplaceMonitor(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	if !tt.HasText("已取消") || !m.online.Peek() || m.route.Peek() != directRoute || len(tt.OwnedWrites())+len(tt.Untracked()) > 0 {
+		t.Fatal(tt.Texts())
+	}
+}
+
+func TestV3RetryOnlyForQUICPath(t *testing.T) {
+	for _, tc := range []struct {
+		e     error
+		calls int
+	}{{mesh.ErrQUICPath, 2}, {online.ErrDenied, 1}, {online.ErrInvalid, 1}, {mesh.ErrExchange, 1}, {errors.Join(mesh.ErrQUICPath, online.ErrDenied), 1}, {errors.Join(mesh.ErrQUICPath, online.ErrInvalid), 1}, {mesh.ErrConnectivity, 1}} {
+		calls := 0
+		_, e := dialPreferred(t.Context(), mesh.Options{}, func(o mesh.Options) (net.Conn, error) {
+			calls++
+			if o.PreferQUIC != (calls == 1) || !o.IPv4Only {
+				t.Fatal("bad transport preference")
+			}
+			if calls == 1 {
+				return nil, tc.e
+			}
+			return nil, mesh.ErrUnavailable
+		})
+		if e == nil || calls != tc.calls {
+			t.Fatal(tc.e, calls)
+		}
+	}
+}
+
+func TestPeerProbeShowsSelectedEngine(t *testing.T) {
+	m := newMonitor(node{Name: "PC", HostKey: "pin", V3: true, P2P: true, Hub: online.DefaultHub})
+	m.route.Set(directRoute)
+	tt := ui.NewTester(func() { peerProbe(m, func(context.Context, node) (string, error) { return quicRoute, nil }) }, 390, 380)
+	defer tt.Close()
+	tt.Frame()
+	press(t, tt, "测试 P2P 直连")
+	for until := time.Now().Add(time.Second); !tt.HasText(quicRoute) && time.Now().Before(until); {
+		tt.Frame()
+	}
+	if !tt.HasText(quicRoute) || tt.HasText(online.DefaultHub) || m.route.Peek() != directRoute || len(tt.Untracked())+len(tt.OwnedWrites()) != 0 {
 		t.Fatal(tt.Texts())
 	}
 }

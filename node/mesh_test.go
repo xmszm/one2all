@@ -16,6 +16,10 @@ import (
 // No shell or process is started. Use the real node's read-only sessions
 // operation to prove two direct connections see the same session pool.
 func TestPeerSharesOnlineSessionsAndStops(t *testing.T) {
+	t.Run("WebRTC", func(t *testing.T) { checkSharedPeer(t, false) })
+	t.Run("QUIC", func(t *testing.T) { checkSharedPeer(t, true) })
+}
+func checkSharedPeer(t *testing.T, preferQUIC bool) {
 	key := func() ssh.Signer {
 		_, priv, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
@@ -31,7 +35,7 @@ func TestPeerSharesOnlineSessionsAndStops(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 14*time.Second)
 	defer stop()
 	srv := &server{cfg: onlineSSH(host, ssh.FingerprintSHA256(phone.PublicKey())), sess: &sessions{m: map[string]*session{"demo": {name: "demo", cmd: &pty.Cmd{}}}}}
-	opts := mesh.Options{LoopbackOnly: true}
+	opts := mesh.Options{LoopbackOnly: true, IPv4Only: true, PreferQUIC: preferQUIC}
 	handle := srv.meshHandler(ctx, opts)
 	cfg := &ssh.ClientConfig{User: "test", Auth: []ssh.AuthMethod{ssh.PublicKeys(phone)}, HostKeyCallback: ssh.FixedHostKey(host.PublicKey()), Timeout: 4 * time.Second}
 	connect := func() *ssh.Client {
@@ -50,6 +54,9 @@ func TestPeerSharesOnlineSessionsAndStops(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if mesh.IsQUIC(direct.RemoteAddr()) != preferQUIC {
+			t.Fatal("unexpected transport")
 		}
 		direct.SetDeadline(time.Now().Add(7 * time.Second))
 		conn, ch, r, e := ssh.NewClientConn(direct, "lab:2222", cfg)

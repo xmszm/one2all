@@ -41,8 +41,8 @@ else { $Mode = 'pair'; $Token = 'o2p3:' + $Token }
 
 
 def check(revision, write=False):
-    if not re.fullmatch('[1-9][0-9]*', revision):
-        sys.exit('Expected a numeric quick installer revision')
+    if not re.fullmatch('[1-9][0-9]*|[a-z]', revision):
+        sys.exit('Expected a positive integer or a single lowercase letter')
     folder = root/'pages'/revision
     if write:
         folder.mkdir(parents=True, exist_ok=False)  # Never change a published path.

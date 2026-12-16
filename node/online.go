@@ -117,7 +117,11 @@ func (srv *server) meshHandler(ctx context.Context, opts mesh.Options) online.An
 			}
 			return err
 		}
-		log.Printf("P2P 已建立，耗时 %s，等待 SSH 认证", time.Since(began).Round(time.Millisecond))
+		transport := "WebRTC"
+		if mesh.IsQUIC(conn.RemoteAddr()) {
+			transport = "QUIC"
+		}
+		log.Printf("P2P 已建立（%s），耗时 %s，等待 SSH 认证", transport, time.Since(began).Round(time.Millisecond))
 		go func() {
 			defer func() { <-slots }()
 			stop := context.AfterFunc(ctx, func() { conn.Close() })

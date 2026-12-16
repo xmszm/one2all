@@ -15,21 +15,21 @@ import (
 
 // A deliberately independent, pinned SSH handshake. Do not reuse a pooled
 // LAN connection, change device routes, open a shell or run any commands.
-func checkPeer(ctx context.Context, n node) error {
+func checkPeer(ctx context.Context, n node) (string, error) {
 	if !n.V3 || !n.P2P || n.HostKey == "" {
-		return online.ErrDenied
+		return "", online.ErrDenied
 	}
 	signer, err := clientSigner()
 	if err != nil {
-		return errPhoneKey
+		return "", errPhoneKey
 	}
 	service, err := n.provider(signer)
 	if err != nil {
-		return err
+		return "", err
 	}
 	direct, ok := service.(online.Direct)
 	if !ok {
-		return online.ErrDenied
+		return "", online.ErrDenied
 	}
 	n.Host = ""
 	n.Port = 0
@@ -37,12 +37,12 @@ func checkPeer(ctx context.Context, n node) error {
 		return dialV3(ctx, mesh.Options{STUN: mesh.PublicSTUN}, direct, n.HostKey)
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
-	cl.Close()
-	return nil
+	defer cl.Close()
+	return connectionRoute(cl), nil
 }
-func peerProbe(m *monitor, check func(context.Context, node) error) {
+func peerProbe(m *monitor, check func(context.Context, node) (string, error)) {
 	c := ui.Current()
 	busy := ui.NewSignal(false)
 	msg := ui.NewSignal("")
@@ -71,7 +71,7 @@ func peerProbe(m *monitor, check func(context.Context, node) error) {
 		msg.Set("正在测试跨网连接和设备身份…")
 		go func() {
 			start := time.Now()
-			err := check(ctx, target)
+			route, err := check(ctx, target)
 			elapsed := time.Since(start).Round(time.Millisecond)
 			c.Post(func() {
 				if ctx.Err() == context.Canceled {
@@ -88,7 +88,7 @@ func peerProbe(m *monitor, check func(context.Context, node) error) {
 					msg.Set(label + " · " + hint)
 					return
 				}
-				msg.Set(fmt.Sprintf("直连及身份验证通过 · 建连耗时 %s", elapsed))
+				msg.Set(fmt.Sprintf("%s · 身份验证通过 · 建连耗时 %s", route, elapsed))
 			})
 		}()
 	})

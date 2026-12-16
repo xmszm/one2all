@@ -149,12 +149,16 @@ func TestPublicIsolationAndMigration(t *testing.T) {
 	}
 }
 func TestV3P2PAndReconnect(t *testing.T) {
+	t.Run("WebRTC", func(t *testing.T) { verifyV3Direct(t, false) })
+	t.Run("QUIC", func(t *testing.T) { verifyV3Direct(t, true) })
+}
+func verifyV3Direct(t *testing.T, preferQUIC bool) {
 	ctx, stop := context.WithTimeout(context.Background(), 22*time.Second)
 	defer stop()
 	h, s := serviceV3(t)
 	phone, host := v3client(t, s), v3client(t, s)
 	binding := enrollV3(t, ctx, phone, host, true)
-	opts := mesh.Options{LoopbackOnly: true}
+	opts := mesh.Options{LoopbackOnly: true, IPv4Only: true, PreferQUIC: preferQUIC}
 	client := online.Direct{Client: phone, Binding: binding}
 	server := online.Direct{Client: host, Binding: binding}
 	for range 2 {
@@ -177,6 +181,9 @@ func TestV3P2PAndReconnect(t *testing.T) {
 		if e != nil {
 			disconnect()
 			t.Fatal(e)
+		}
+		if mesh.IsQUIC(c.RemoteAddr()) != preferQUIC {
+			t.Fatal("unexpected transport")
 		}
 		var peer net.Conn
 		select {

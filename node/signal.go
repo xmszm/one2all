@@ -395,7 +395,7 @@ func (srv *server) serveOwner(ctx, connections context.Context, owner signalOwne
 	// PTY table and probe are shared, not the authentication configuration.
 	peer := &server{cfg: onlineSSH(key, g.AdminID()), pools: srv.pools, probe: srv.probe, shell: srv.shell, updater: srv.updater, host: srv.host}
 	link := online.Direct{Client: online.Client{Hub: owner.Address, Key: key}, Binding: owner.Binding}
-	answer := peer.meshHandler(connections, mesh.Options{STUN: mesh.PublicSTUN})
+	answer := peer.meshHandler(connections, mesh.Options{STUN: mesh.PublicSTUN, IPv4Only: true, PreferQUIC: true})
 	delay := time.Second
 	for ctx.Err() == nil {
 		began := time.Now()

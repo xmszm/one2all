@@ -11,7 +11,7 @@
 
 ## 如何解读
 
-- WebRTC 使用现有 Pion DataChannel。另两种通过独立 Pion ICE 建立 IPv4 UDP 路径，再使用 quic-go 单流（双向 TLS，校验本次证书）或 kcp-go（AES-GCM、独立派生密钥、拥塞控制开启，无 FEC）。Go 源码和依赖单独放在本模块，不把 QUIC/KCP 引入正式版。QUIC 运行时可能提示不能调整 UDP 缓冲区，因为它复用已选 ICE 路径而不直接拥有系统 UDP 套接字。
+- WebRTC 使用现有 Pion DataChannel。另两种通过独立 Pion ICE 建立 IPv4 UDP 路径，再使用 quic-go 单流（双向 TLS，校验本次证书）或 kcp-go（AES-GCM、独立派生密钥、拥塞控制开启，无 FEC）。v0.8.8 起，独立 ICE 及 QUIC 实现与正式应用共享 `core/mesh/icepath`，实验协议与正式协商分开，KCP 仍只在本模块中。QUIC 运行时可能提示不能调整 UDP 缓冲区，因为它复用已选 ICE 路径而不直接拥有系统 UDP 套接字。
 - 三条路径都验证固定的 SSH 身份。`connect` 是底层流准备时间，各协议握手不同，**应比较 `ssh-ready`**：从准备连接到认证及回显通道打开，包含在线模式各自的协商时间，不含最初配对。每轮先预热一次，再串行发送 16 字节随机数据，按完整回显统计中位数、P95、峰值；最后核对 256 KiB 随机数据往返。小消息回显不包括真实 Shell 执行和手机渲染。
 - 每次本机模拟按 WebRTC、QUIC、KCP 顺序执行，重复轮使用不同随机种子。UDP 计数含本机两端和握手，并非运营商计费字节。包数不同，同一丢包概率不会丢掉完全相同的数据。模拟不包含真实 NAT、运营商限速、网络切换、耗电或手机后台调度。单次结果不用于修改正式版选路。
 - UI 使用 MyGo 原生 Segmented 切换环境、Table 展示指标、ProgressBar 标记已完成的线路和底部主按钮；Row/Column 仅承担布局。运行 `go test ./...` 和 `go tool mygo vet .` 验证。

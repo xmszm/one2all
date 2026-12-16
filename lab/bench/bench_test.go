@@ -3,11 +3,11 @@ package bench
 import (
 	"context"
 	"errors"
-	"net"
-	"one2all/core/online"
 	"strings"
 	"testing"
 	"time"
+
+	"one2all/core/online"
 )
 
 func TestTransports(t *testing.T) {
@@ -26,32 +26,25 @@ func TestTransports(t *testing.T) {
 }
 func TestRejectWrongDescription(t *testing.T) {
 	p := path{engine: QUIC, local: true, secret: online.Nonce()}
-	cert, e := identity()
+	ep, e := p.config().Prepare(t.Context())
 	if e != nil {
 		t.Fatal(e)
 	}
-	a, s, e := p.gather(t.Context(), cert.Certificate[0])
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer a.Close()
-	if _, e = p.parse(s); e != nil {
+	defer ep.Close()
+	s := ep.SDP
+	if e = p.config().Validate(s); e != nil {
 		t.Fatal(e)
 	}
 	if engine, e := engineFor(s); engine != QUIC || e != nil {
 		t.Fatal("lost protocol")
 	}
 	for _, bad := range []string{strings.ReplaceAll(s, "QUIC", "KCP"), strings.Replace(s, "a=fingerprint:sha-256 ", "a=fingerprint:sha-256 00", 1), strings.ReplaceAll(s, " typ host", " typ relay"), strings.ReplaceAll(s, "127.0.0.1", "192.0.2.1"), s + "a=ice-pwd:other\r\n"} {
-		if _, e := p.parse(bad); e == nil {
+		if e := p.config().Validate(bad); e == nil {
 			t.Fatal("invalid description accepted")
 		}
 	}
-	if p.allowed(net.ParseIP("::1")) || p.allowed(net.ParseIP("192.0.2.1")) {
-		t.Fatal("not isolated")
-	}
-	p.local = false
-	if p.allowed(net.ParseIP("127.0.0.1")) || p.allowed(net.ParseIP("2001:db8::1")) {
-		t.Fatal("unexpected candidate")
+	if pLive := (path{engine: QUIC}).config(); pLive.Validate(s) == nil {
+		t.Fatal("loopback candidate allowed outside tests")
 	}
 }
 func TestCancellationAndNoRealInvites(t *testing.T) {

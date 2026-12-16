@@ -67,7 +67,8 @@ func keepalive(c *ssh.Client, stop, probe <-chan struct{}) {
 
 const (
 	directRoute = "局域网直连"
-	peerRoute   = "P2P 直连"
+	peerRoute   = "P2P · WebRTC"
+	quicRoute   = "P2P · QUIC"
 )
 
 // Signal v3 is hosted by the LAN process. A legacy join owns a separate PTY pool.
@@ -78,7 +79,7 @@ func sessionTarget(n node, route string) node {
 	switch route {
 	case directRoute:
 		n.Hub = ""
-	case peerRoute:
+	case peerRoute, quicRoute:
 		n.Host = ""
 		n.Port = 0
 	}

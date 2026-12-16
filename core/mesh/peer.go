@@ -39,6 +39,7 @@ type Options struct {
 	STUN         string
 	LoopbackOnly bool // restrict both sides to loopback for isolated tests
 	IPv4Only     bool
+	PreferQUIC   bool          // Only enable on authenticated, signed Signal v3 exchanges.
 	LoopbackNet  transport.Net // Optional impairment fixture, only for isolated tests.
 }
 
@@ -190,18 +191,35 @@ func (o Options) Dial(parent context.Context, exchange Exchange) (net.Conn, erro
 	if err != nil {
 		return nil, err
 	}
-	offer, err := p.gather(ctx, desc)
+	offer, ep, err := o.gatherOffer(ctx, func() ([]byte, error) { return p.gather(ctx, desc) })
+	defer func() {
+		if ep != nil {
+			ep.Close()
+		}
+	}()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCandidates, err)
 	}
 	signalCtx, end := context.WithTimeout(ctx, exchangeTimeout)
-	answer, err := exchange(signalCtx, string(offer))
+	answer, err := exchange(signalCtx, offer)
 	end()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrExchange, err)
 	}
 	if !online.ValidSDP(answer) {
 		return nil, online.ErrInvalid
+	}
+	if strings.Contains(answer, quicMedia) || strings.Contains(answer, quicMarker) {
+		if ep == nil {
+			return nil, online.ErrInvalid
+		}
+		q := ep
+		ep = nil
+		return establishQUIC(ctx, q, true, answer)
+	}
+	if ep != nil {
+		ep.Close()
+		ep = nil
 	}
 	if err = p.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer}); err != nil {
 		return nil, err
@@ -221,6 +239,24 @@ func (o Options) Answer(parent context.Context, offer string, send func(string) 
 	}
 	ctx, cancel := context.WithTimeout(parent, Timeout)
 	defer cancel()
+	offer, remote, err := o.splitOffer(offer)
+	if err != nil {
+		return nil, err
+	}
+	if remote != "" {
+		ep, e := o.quicOptions().Prepare(ctx)
+		if e == nil {
+			if e = send(ep.SDP); e != nil {
+				ep.Close()
+				return nil, e
+			}
+			return establishQUIC(ctx, ep, false, remote)
+		}
+		// If we cannot gather local QUIC candidates, answer the original offer.
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+	}
 	p, err := o.newPeer()
 	if err != nil {
 		return nil, err

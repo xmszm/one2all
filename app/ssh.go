@@ -120,6 +120,9 @@ func clientSigner() (ssh.Signer, error) {
 }
 
 func connectionRoute(cl *ssh.Client) string {
+	if mesh.IsQUIC(cl.RemoteAddr()) {
+		return quicRoute
+	}
 	if cl.RemoteAddr().Network() == mesh.Network {
 		return peerRoute
 	}
@@ -145,6 +148,22 @@ func dial(ctx context.Context, n node, code string, signer ssh.Signer) (*ssh.Cli
 // Establish the authenticated WSS route while ICE collects local candidates.
 // A failed gather or cancellation must not leave a pending offer on the Hub.
 func dialV3(parent context.Context, opts mesh.Options, d online.Direct, hostID string) (net.Conn, error) {
+	return dialPreferred(parent, opts, func(opts mesh.Options) (net.Conn, error) { return dialV3Once(parent, opts, d, hostID) })
+}
+
+// Each attempt opens its own signed v3 mailbox. Never reuse an offer, retry an
+// identity failure, or reconnect an already-established SSH session here.
+func dialPreferred(ctx context.Context, opts mesh.Options, dial func(mesh.Options) (net.Conn, error)) (net.Conn, error) {
+	opts.IPv4Only = true
+	opts.PreferQUIC = true
+	c, e := dial(opts)
+	if e == nil || ctx.Err() != nil || !errors.Is(e, mesh.ErrQUICPath) || errors.Is(e, online.ErrInvalid) || errors.Is(e, online.ErrDenied) {
+		return c, e
+	}
+	opts.PreferQUIC = false
+	return dial(opts)
+}
+func dialV3Once(parent context.Context, opts mesh.Options, d online.Direct, hostID string) (net.Conn, error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	type prepared struct {
