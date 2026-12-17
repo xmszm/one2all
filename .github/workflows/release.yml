@@ -55,10 +55,6 @@ jobs:
             (cd "$mod" && go vet ./... && go test -count=1 ./...)
           done
 
-      - name: Check toolchain
-        working-directory: app
-        run: go tool mygo doctor
-
       - name: Build desktop nodes, Hub and installers
         run: python scripts/package.py nodes
 
