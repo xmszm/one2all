@@ -18,30 +18,28 @@ import (
 )
 
 type updatePrefs struct {
-	Auto, Preview, Accelerate bool
+	Auto, Accelerate bool
 	Skipped                   string
 	Last                      int64
 }
 type updateState struct {
-	auto, preview, accelerate *ui.Signal[bool]
+	auto, accelerate *ui.Signal[bool]
 	busy, download            *ui.Signal[bool]
 	status, path              *ui.Signal[string]
 	latest                    *ui.Signal[update.Release]
 	progress                  *ui.Signal[float64]
 	prefs                     updatePrefs
 	cancel                    context.CancelFunc
-	check                     func(context.Context, string, bool) (update.Release, error)
+	check                     func(context.Context, string) (update.Release, error)
 	installer                 apkupdate.Installer
 }
 
 func newUpdates() *updateState {
-	return &updateState{prefs: updatePrefs{Preview: true}, auto: ui.NewSignal(false), preview: ui.NewSignal(true), accelerate: ui.NewSignal(false), busy: ui.NewSignal(false), download: ui.NewSignal(false), status: ui.NewSignal(""), path: ui.NewSignal(""), latest: ui.NewSignal(update.Release{}), progress: ui.NewSignal(0.0), check: update.Check}
+	return &updateState{prefs: updatePrefs{}, auto: ui.NewSignal(false), accelerate: ui.NewSignal(false), busy: ui.NewSignal(false), download: ui.NewSignal(false), status: ui.NewSignal(""), path: ui.NewSignal(""), latest: ui.NewSignal(update.Release{}), progress: ui.NewSignal(0.0), check: update.Check}
 }
 func (u *updateState) load() {
-	u.prefs.Preview = true
 	preferences.Get("updates", &u.prefs)
 	u.auto.Set(u.prefs.Auto)
-	u.preview.Set(u.prefs.Preview)
 	u.accelerate.Set(u.prefs.Accelerate)
 	if runtime.GOOS == "android" {
 		u.installer, _ = apkupdate.NewInstaller()
@@ -50,7 +48,6 @@ func (u *updateState) load() {
 func (a *app) saveUpdates() {
 	u := a.updates
 	u.prefs.Auto = u.auto.Peek()
-	u.prefs.Preview = u.preview.Peek()
 	u.prefs.Accelerate = u.accelerate.Peek()
 	if a.live && preferences.Set("updates", u.prefs) != nil {
 		a.ctx.Toast("更新偏好保存失败")
@@ -84,20 +81,12 @@ func (a *app) setupUpdates() {
 		}))
 	}
 	ui.Watch(func() updatePrefs {
-		return updatePrefs{Auto: u.auto.Get(), Preview: u.preview.Get(), Accelerate: u.accelerate.Get()}
+		return updatePrefs{Auto: u.auto.Get(), Accelerate: u.accelerate.Get()}
 	}, func(v, old updatePrefs) {
-		if v.Auto == u.prefs.Auto && v.Preview == u.prefs.Preview && v.Accelerate == u.prefs.Accelerate {
+		if v.Auto == u.prefs.Auto && v.Accelerate == u.prefs.Accelerate {
 			return
 		}
-		if v.Preview != u.prefs.Preview {
-			u.reset()
-			u.prefs.Last = 0
-		}
-		changed := v.Preview != u.prefs.Preview
 		a.saveUpdates()
-		if changed && a.live && a.router.Path() == "/updates" {
-			a.checkUpdates(false)
-		}
 	})
 	ui.OnCleanup(u.stop)
 }
@@ -112,10 +101,9 @@ func (a *app) checkUpdates(background bool) {
 	u.status.Set("正在检查更新…")
 	ctx, cancel := context.WithCancel(context.Background())
 	u.cancel = cancel
-	preview := u.preview.Peek()
 	check := u.check
 	go func() {
-		r, err := check(ctx, releaseTag, preview)
+		r, err := check(ctx, releaseTag)
 		a.ctx.Post(func() {
 			if ctx.Err() != nil {
 				return
@@ -133,11 +121,7 @@ func (a *app) checkUpdates(background bool) {
 			u.prefs.Last = time.Now().Unix()
 			a.saveUpdates()
 			if r.Tag == "" {
-				if u.preview.Peek() {
-					u.status.Set("已是最新版本")
-				} else {
-					u.status.Set("没有更新的正式版")
-				}
+				u.status.Set("已是最新版本")
 				return
 			}
 			if background && r.Tag == u.prefs.Skipped {
@@ -267,11 +251,7 @@ func (a *app) updatePage() {
 					ui.Column().Style(section).Children(func() {
 						ui.Text(func() string {
 							r := u.latest.Get()
-							label := "新版本 " + r.Tag
-							if r.Preview {
-								label += " 预览版"
-							}
-							return fmt.Sprintf("%s · %.1f MB", label, float64(r.Size)/(1<<20))
+							return fmt.Sprintf("新版本 %s · %.1f MB", r.Tag, float64(r.Size)/(1<<20))
 						}).Style(sectionTitle)
 						ui.Text(func() string { return releaseSummary(u.latest.Get().Notes) }).Style(s.FontSize(15), s.BreakAll(true))
 					})
@@ -279,7 +259,6 @@ func (a *app) updatePage() {
 				ui.Column().Style(group).Children(func() {
 					mobile.ListRow(mobile.RowOptions{Title: "启动时检查更新", Subtitle: "每天最多一次，不自动下载", Trailing: func() { mobile.Switch(u.auto, "启动时检查更新") }}).OnClick(func() { u.auto.Set(!u.auto.Peek()) })
 					mobile.ListRow(mobile.RowOptions{Title: "下载加速", Subtitle: "优先使用第三方 gh-proxy.com", Trailing: func() { mobile.Switch(u.accelerate, "下载加速") }}).OnClick(func() { u.accelerate.Set(!u.accelerate.Peek()) })
-					mobile.ListRow(mobile.RowOptions{Title: "接收预览版", Subtitle: "关闭后只检查正式版", Trailing: func() { mobile.Switch(u.preview, "接收预览版") }}).OnClick(func() { u.preview.Set(!u.preview.Peek()) })
 				})
 
 			})

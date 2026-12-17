@@ -67,9 +67,9 @@ func TestCheckSignedManifest(t *testing.T) {
 	}}
 	body, sig := testManifest(t, m)
 	serveManifest(t, body, sig)
-	check := func(current string, preview bool, want string) {
+	check := func(current string, want string) {
 		t.Helper()
-		r, err := Check(context.Background(), current, preview)
+		r, err := Check(context.Background(), current)
 		if err != nil || r.Tag != want {
 			t.Fatal(r, err)
 		}
@@ -77,17 +77,14 @@ func TestCheckSignedManifest(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
-	check("v0.5.0", true, "v0.10.0")
-	check("v0.10.0", true, "")
-	check("v1.0.0", true, "")
+	check("v0.5.0", "v0.10.0")
+	check("v0.10.0", "")
+	check("v1.0.0", "")
 
 	beta := distribution.Manifest{Tag: "v0.11.0", Prerelease: true, Notes: "预览", Assets: []distribution.ManifestAsset{{Name: "io.github.xmszm.one2all-0.11.0-android-arm64.apk", Size: 100, Digest: strings.Repeat("c", 64)}}}
 	body, sig = testManifest(t, beta)
 	serveManifest(t, body, sig)
-	check("v0.5.0", false, "")
-	if r, err := Check(context.Background(), "v0.5.0", true); err != nil || r.Tag != "v0.11.0" || r.Size != 100 {
-		t.Fatal(r, err)
-	}
+	check("v0.5.0", "")
 }
 
 func TestCheckRejectsTamperedManifest(t *testing.T) {
@@ -95,7 +92,7 @@ func TestCheckRejectsTamperedManifest(t *testing.T) {
 	body, sig := testManifest(t, m)
 	tampered := bytes.Replace(body, []byte("v0.10.0"), []byte("v0.10.1"), 1)
 	serveManifest(t, tampered, sig)
-	if _, err := Check(context.Background(), "v0.5.0", true); err == nil {
+	if _, err := Check(context.Background(), "v0.5.0"); err == nil {
 		t.Fatal("tampered manifest accepted")
 	}
 	if _, err := distribution.VerifyManifest(body, sig); err != nil {

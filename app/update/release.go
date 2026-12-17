@@ -47,8 +47,8 @@ func (r Release) valid() bool {
 }
 
 // Check reads the Ed25519-signed release manifest and returns the Android
-// APK entry when it is newer than current and allowed by the preview setting.
-func Check(ctx context.Context, current string, preview bool) (Release, error) {
+// APK entry when it is a newer stable release than current.
+func Check(ctx context.Context, current string) (Release, error) {
 	if code(current) < 0 {
 		return Release{}, errors.New("无法识别当前版本")
 	}
@@ -56,7 +56,7 @@ func Check(ctx context.Context, current string, preview bool) (Release, error) {
 	if err != nil {
 		return Release{}, err
 	}
-	if m.Prerelease && !preview || code(m.Tag) <= code(current) {
+	if m.Prerelease || code(m.Tag) <= code(current) {
 		return Release{}, nil
 	}
 	want := Release{Tag: m.Tag}.filename()

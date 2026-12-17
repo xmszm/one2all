@@ -27,8 +27,8 @@ func TestVersionPage(t *testing.T) {
 		t.Fatal("auto not saved")
 	}
 	newer := update.Release{Tag: "v9.0.0", Notes: "新的变化", Size: 1234567}
-	u.check = func(_ context.Context, current string, preview bool) (update.Release, error) {
-		if current != releaseTag || !preview {
+	u.check = func(_ context.Context, current string) (update.Release, error) {
+		if current != releaseTag {
 			return update.Release{}, context.Canceled
 		}
 		return newer, nil
@@ -52,9 +52,8 @@ func TestVersionPage(t *testing.T) {
 	if u.latest.Peek() != newer {
 		t.Fatal("manual check should allow skipped release")
 	}
-	press(t, tt, "接收预览版")
-	if u.prefs.Preview || u.latest.Peek().Tag != "" {
-		t.Fatal("stale release")
+	if tt.HasText("接收预览版") {
+		t.Fatal("preview switch must be removed")
 	}
 	press(t, tt, "返回设置")
 	if a.router.Path() != "/" || len(tt.Untracked())+len(tt.OwnedWrites()) != 0 {
@@ -78,7 +77,7 @@ func TestUpdateCancellation(t *testing.T) {
 	tt.Advance(time.Second)
 	u := a.updates
 	done := make(chan struct{})
-	u.check = func(ctx context.Context, _ string, _ bool) (update.Release, error) {
+	u.check = func(ctx context.Context, _ string) (update.Release, error) {
 		<-ctx.Done()
 		close(done)
 		return update.Release{Tag: "v99.0.0"}, nil
@@ -137,7 +136,7 @@ func TestUpToDateHasNoNotesOrLinks(t *testing.T) {
 	a, tt := screen(t)
 	defer tt.Close()
 	u := a.updates
-	u.check = func(context.Context, string, bool) (update.Release, error) { return update.Release{}, nil }
+	u.check = func(context.Context, string) (update.Release, error) { return update.Release{}, nil }
 	press(t, tt, "设置")
 	press(t, tt, "版本更新")
 	press(t, tt, "检查更新")

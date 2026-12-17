@@ -45,4 +45,4 @@
 
 - 从 v0.8.0 起，手机、电脑、Hub 和安装脚本的发布版本保持一致；发布前核对 `core/version/version.go`、`app/mygo.json`、安装器和两份更新索引。每次版本变更还要更新 `scripts/package.py` 的 `quick_revision` 并生成对应 `pages/<修订>/`，以及提交由 `python scripts/package.py nodes` 和 `android-metadata` 生成的 `bootstrap/`、`app/release_gen.go`。
 
-- **版本号每 100 进一位**：从 v0.8.5 开始每次发布顺延一个版本，不按功能大小跳号。`v0.8.9 → v0.8.10`、`v0.8.99 → v0.9.0`、`v0.99.99 → v1.0.0`。次版本、修订号取 0～99，不补零；预览版同样计数。修改前运行 `python scripts/package.py next` 查看下一版。
+- **版本号每 100 进一位**：从 v0.8.5 开始每次发布顺延一个版本，不按功能大小跳号。`v0.8.9 → v0.8.10`、`v0.8.99 → v0.9.0`、`v0.99.99 → v1.0.0`。次版本、修订号取 0～99，不补零；历史预览版同样计数。修改前运行 `python scripts/package.py next` 查看下一版。

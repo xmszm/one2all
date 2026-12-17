@@ -1,14 +1,18 @@
 {
   "name": "one2all",
   "identifier": "com.example.app",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "icon": "resources/icon.png",
   "out": "build",
-  "ios": { "minimumSystemVersion": "17.0" },
+  "ios": {
+    "minimumSystemVersion": "17.0"
+  },
   "android": {
     "identifier": "io.github.xmszm.one2all",
     "minSdk": 26,
-    "permissions": ["REQUEST_INSTALL_PACKAGES"],
+    "permissions": [
+      "REQUEST_INSTALL_PACKAGES"
+    ],
     "adaptiveIcon": {
       "foreground": "resources/icon-foreground.png",
       "background": "#FFFFFF"
