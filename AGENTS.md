@@ -43,6 +43,6 @@
 - 推送 `vX.Y.Z` 标签由 `.github/workflows/release.yml` 自动构建、签名并发布正式版（不使用 prerelease），并更新 `updates/`、`pages/updates/` 与 `gh-pages`；电脑端可执行文件不做系统代码签名。
 - 更新清单 `update-manifest.json` 由 `core/cmd/updmanifest` 用 `ONE2ALL_UPDATE_PRIVATE_KEY` 进行 Ed25519 签名，公钥在 `core/distribution/manifest.go`；私钥、Android 发布密钥库与口令只保留在仓库外和 GitHub Actions Secrets（`ONE2ALL_KEYSTORE_BASE64`、`MYGO_ANDROID_KEYSTORE_PASSWORD`、`ONE2ALL_UPDATE_PRIVATE_KEY`），不要提交或更换。
 
-- 从 v0.8.0 起，手机、电脑、Hub 和安装脚本的发布版本保持一致；发布前核对 `core/version/version.go`、`app/mygo.json`、安装器和两份更新索引。
+- 从 v0.8.0 起，手机、电脑、Hub 和安装脚本的发布版本保持一致；发布前核对 `core/version/version.go`、`app/mygo.json`、安装器和两份更新索引。每次版本变更还要更新 `scripts/package.py` 的 `quick_revision` 并生成对应 `pages/<修订>/`，以及提交由 `python scripts/package.py nodes` 和 `android-metadata` 生成的 `bootstrap/`、`app/release_gen.go`。
 
 - **版本号每 100 进一位**：从 v0.8.5 开始每次发布顺延一个版本，不按功能大小跳号。`v0.8.9 → v0.8.10`、`v0.8.99 → v0.9.0`、`v0.99.99 → v1.0.0`。次版本、修订号取 0～99，不补零；预览版同样计数。修改前运行 `python scripts/package.py next` 查看下一版。

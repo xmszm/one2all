@@ -10,8 +10,8 @@
 
 发布前在本地准备源码提交：
 
-1. 在 `core/version/version.go`、`app/mygo.json`、三个 `scripts/install*` 模板和 `CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志。
-2. 运行 `python scripts/package.py nodes`，提交 `bootstrap/` 的安装器更新。
+1. 在 `core/version/version.go`、`app/mygo.json`、三个 `scripts/install*` 模板和 `CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志；把 `scripts/package.py` 的 `quick_revision` 改为下一个未使用的小写字母或整数，并运行 `python scripts/quick_install.py <新修订号>` 生成新的 `pages/<修订号>/`。
+2. 运行 `python scripts/package.py nodes`，提交 `bootstrap/` 与 `pages/<修订号>/` 的安装器更新。
 3. 运行 `python scripts/package.py android-metadata vX.Y.Z`，提交生成的 `app/release_gen.go`。
 4. 推送 `master`，创建并推送 `vX.Y.Z` 标签。
 
