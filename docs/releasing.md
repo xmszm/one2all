@@ -4,12 +4,32 @@
 
 先运行 `python scripts/package.py next`，使用输出的唯一下一版本。版本按百进制顺延，`0.8.9 → 0.8.10`、`0.8.99 → 0.9.0`、`0.99.99 → 1.0.0`；Android versionCode 为 `主版本 × 10000 + 次版本 × 100 + 修订号`。预览版也占用一个编号，不覆盖已发布标签。构建会对照两份公开索引拒绝跳号。Pages 的短路径是安装入口修订号，不是程序版本。
 
-1. 在 `core/version/version.go`、`app/mygo.json` 和三个 `scripts/install*` 模板、`CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志。分叉项目还要替换 `app/install.go` 的 Release 和 Pages 地址，以及模板中的仓库地址。
-2. 使用 Python 3.10+、Go 1.27.5 和 Android 工具链。在项目根目录执行 `python scripts/package.py nodes`。它交叉编译电脑端和 Hub，填充三个安装器中的二进制 SHA-256，并把两个已填充的电脑安装器复制到 `bootstrap/`。检查 SHA-256 后先提交并推送 `bootstrap/`，按下文发布新版短入口，再运行 `python scripts/package.py android-metadata vX.Y.Z`，生成 `app/release_gen.go`。脚本固定 `bootstrap/` 所在的完整提交并逐字节比对；同时检查当前 Pages 包装脚本是否原样嵌入对应的安装器。记得同步 `hub/README.md` 命令中的安装脚本 SHA-256。**源文件是模板，不要把未经填充的模板当作安装包。**
-3. 运行四模块 `go test ./...`、`go vet ./...` 及 `app` 的 `go tool mygo vet .`。从 `app` 运行 `go tool mygo doctor`。执行 `python scripts/package.py android-release`，生成 APK、第三方声明和 `SHA256SUMS.txt`。使用空的 `dist/vX.Y.Z/` 起步；核对只包含本版文件。
-4. 提交源码和生成的 `app/release_gen.go`。创建并推送标签，先创建草稿 Release，上传校验清单、声明、三份脚本、APK、六个电脑端和四个 Hub 包。核对资产哈希再发布。不要覆盖已发布的二进制文件；签名、编译器、源码或包发生变化时发新版本。
-5. 发布后执行 `python scripts/package.py index preview`（正式版改用 `index stable`），提交并推送 `updates/android-one2all.json`、`updates/nodes.json` 和同内容的 `pages/updates/`，再执行 `git subtree push --prefix=pages origin gh-pages` 并核对两个公开索引。这些索引用于 GitHub API 限流、响应慢或网络错误时的备用检查，必须与公开 Release 的标签、预览状态和 APK 哈希一致。
-6. 从公开下载链接重新验证校验值。使用非特权测试账号测试安装、拒绝授权、配对和撤权，不得对现有用户会话做破坏性验证。
+## GitHub Actions 自动发版
+
+`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签时自动完成构建、签名和发布；`workflow_dispatch` 只做构建校验，不发布。所有公开版本均为正式版（`prerelease=false`），不再发布预览版。
+
+发布前在本地准备源码提交：
+
+1. 在 `core/version/version.go`、`app/mygo.json`、三个 `scripts/install*` 模板和 `CHANGELOG.md` 首段中更新版本，同时检查 README、Hub 文档与更新日志。
+2. 运行 `python scripts/package.py nodes`，提交 `bootstrap/` 的安装器更新。
+3. 运行 `python scripts/package.py android-metadata vX.Y.Z`，提交生成的 `app/release_gen.go`。
+4. 推送 `master`，创建并推送 `vX.Y.Z` 标签。
+
+工作流会在 `ubuntu-latest` 上测试四个模块，重新构建六个电脑端与四个 Hub 包，校验 `bootstrap/` 与 `app/release_gen.go` 和提交内容一致，用仓库 Secret 中的 Android 发布密钥库签名 APK，然后生成并 Ed25519 签名 `update-manifest.json`，创建正式 GitHub Release 上传全部资产，最后运行 `python scripts/package.py index stable` 提交 `updates/` 与 `pages/updates/` 并推送 `gh-pages` 子树。
+
+需要的仓库 Secrets：
+
+- `ONE2ALL_KEYSTORE_BASE64`：Android 发布密钥库文件的 Base64；
+- `MYGO_ANDROID_KEYSTORE_PASSWORD`：密钥库口令（如与密钥口令不同再设 `MYGO_ANDROID_KEY_PASSWORD`）；
+- `ONE2ALL_UPDATE_PRIVATE_KEY`：更新清单签名私钥（Ed25519 32 字节种子，Base64）。
+
+电脑端可执行文件不做系统代码签名（Windows SmartScreen 可能提示未知发布者），Android APK 继续使用既有发布签名密钥。
+
+## 更新清单元数据
+
+`core/distribution/manifest.go` 内置 Ed25519 公钥，`core/cmd/updmanifest` 负责计算释放资产大小与 SHA-256 并签名，生成 `update-manifest.json` 和 `update-manifest.json.sig`。清单同时发布在 Release 资产、`updates/` 和 `pages/updates/`。
+
+`node` 的 `one2all update` 与手机应用的检查更新都只读取校验通过的签名清单：`core/distribution.FetchManifest` 依次尝试 raw、Pages 与最新 Release 资产地址，验签失败或字段非法时拒绝更新。`updates/nodes.json` 与 `updates/android-one2all.json` 继续作为兼容索引用于发布顺序校验和旧版本回退。
 
 Android 源码在 `app/mygo.json` 的 `android.identifier` 固定为 `io.github.xmszm.one2all`。根级 `identifier` 不决定此时的 Android 包名。隔离实验包使用 `io.github.xmszm.one2all.meshpreview`。
 

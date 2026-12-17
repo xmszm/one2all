@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,8 +18,6 @@ import (
 
 const (
 	Releases = distribution.Releases
-	api      = distribution.API
-	manifest = distribution.Raw + "android-one2all.json"
 	maxAPK   = 150 << 20
 )
 
@@ -49,45 +46,31 @@ func (r Release) valid() bool {
 	return err == nil && len(b) == sha256.Size && code(r.Tag) > 0 && r.Size > 0 && r.Size <= maxAPK
 }
 
-type releaseJSON struct {
-	Tag               string `json:"tag_name"`
-	Body              string `json:"body"`
-	Draft, Prerelease bool
-	Assets            []struct {
-		Name, Digest, State string
-		Size                int64
+// Check reads the Ed25519-signed release manifest and returns the Android
+// APK entry when it is newer than current and allowed by the preview setting.
+func Check(ctx context.Context, current string, preview bool) (Release, error) {
+	if code(current) < 0 {
+		return Release{}, errors.New("无法识别当前版本")
 	}
-}
-
-func selectRelease(data []byte, current string, preview bool) (Release, error) {
-	var list []releaseJSON
-	if err := json.Unmarshal(data, &list); err != nil || list == nil || code(current) < 0 {
-		return Release{}, errors.New("无法识别 GitHub 版本信息")
+	m, err := distribution.FetchManifest(ctx)
+	if err != nil {
+		return Release{}, err
 	}
-	best := code(current)
-	var chosen Release
-	for _, entry := range list {
-		v := code(entry.Tag)
-		if entry.Draft || (!preview && entry.Prerelease) || v <= best {
+	if m.Prerelease && !preview || code(m.Tag) <= code(current) {
+		return Release{}, nil
+	}
+	want := Release{Tag: m.Tag}.filename()
+	for _, a := range m.Assets {
+		if a.Name != want {
 			continue
 		}
-		r := Release{Tag: entry.Tag, Preview: entry.Prerelease, Notes: strings.TrimSpace(entry.Body)}
-		for _, a := range entry.Assets {
-			if a.Name == r.filename() && a.State == "uploaded" && strings.HasPrefix(a.Digest, "sha256:") {
-				r.Digest = strings.ToLower(strings.TrimPrefix(a.Digest, "sha256:"))
-				r.Size = a.Size
-			}
+		r := Release{Tag: m.Tag, Notes: strings.TrimSpace(m.Notes), Digest: strings.ToLower(a.Digest), Size: a.Size, Preview: m.Prerelease}
+		if !r.valid() {
+			return Release{}, ErrIntegrity
 		}
-		if r.valid() {
-			chosen = r
-			best = v
-		}
+		return r, nil
 	}
-	return chosen, nil
-}
-
-func Check(ctx context.Context, current string, preview bool) (Release, error) {
-	return distribution.Metadata(ctx, "android-one2all.json", func(data []byte) (Release, error) { return selectRelease(data, current, preview) })
+	return Release{}, nil
 }
 
 var downloadMu sync.Mutex

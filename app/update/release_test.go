@@ -3,7 +3,9 @@ package update
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,89 +15,94 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"one2all/core/distribution"
 )
-
-func testRelease(tag string, b []byte) Release {
-	return Release{Tag: tag, Size: int64(len(b)), Digest: fmt.Sprintf("%x", sha256.Sum256(b))}
-}
-func TestChooseRelease(t *testing.T) {
-	asset := func(tag string, preview, draft bool, digest string) map[string]any {
-		return map[string]any{"tag_name": tag, "prerelease": preview, "draft": draft, "body": "说明", "assets": []any{map[string]any{"name": Release{Tag: tag}.filename(), "digest": digest, "size": 1400, "state": "uploaded", "browser_download_url": "https://other.invalid/pkg"}}}
-	}
-	good := "sha256:" + strings.Repeat("a", 64)
-	raw, _ := json.Marshal([]any{asset("v0.10.0", true, false, good), asset("v9.9.9", false, true, good), asset("v0.6.1", false, false, good), asset("v0.5.1", false, false, good), asset("v0.11.0", false, false, "bad"), asset("v2.0.0/../../bad", false, false, good)})
-	for _, tc := range []struct {
-		from    string
-		preview bool
-		want    string
-	}{{"v0.5.0", true, "v0.10.0"}, {"v0.5.0", false, "v0.6.1"}, {"v0.10.0", true, ""}, {"v1.0.0", false, ""}} {
-		r, e := selectRelease(raw, tc.from, tc.preview)
-		if e != nil || r.Tag != tc.want || (tc.want != "" && r.url() != Releases+"/download/"+tc.want+"/"+r.filename()) || (tc.want == "" && r.url() != "") {
-			t.Fatal(r, e)
-		}
-	}
-	for _, s := range []string{"v1.100.0", "v00.3.4", "v1.0.0-beta", "1.0.0", "v1.2.3/extra"} {
-		if code(s) >= 0 {
-			t.Fatal(s)
-		}
-	}
-	if _, err := selectRelease([]byte(`null`), "v1.0.0", true); err == nil {
-		t.Fatal("bad response")
-	}
-}
-
-func TestRejectLegacyPackage(t *testing.T) {
-	data := `[{"tag_name":"v0.6.0","assets":[{"name":"one2all-0.6.0-android-arm64.apk","state":"uploaded","digest":"sha256:` + strings.Repeat("a", 64) + `","size":123}]}]`
-	r, err := selectRelease([]byte(data), "v0.5.2", true)
-	if err != nil || r.Tag != "" {
-		t.Fatalf("legacy APK offered to new app: %+v, %v", r, err)
-	}
-}
 
 type fakeTransport func(*http.Request) (*http.Response, error)
 
 func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-func TestCheckCannotFollowAPKRedirect(t *testing.T) {
-	old := http.DefaultTransport
-	defer func() { http.DefaultTransport = old }()
-	calls := 0
-	http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
-		calls++
-		if req.URL.String() != api && req.URL.String() != manifest && req.URL.String() != "https://xmszm.github.io/one2all/updates/android-one2all.json" {
-			t.Fatal(req.URL)
-		}
-		return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{"https://release-assets.githubusercontent.com/demo.apk"}}, Body: http.NoBody}, nil
-	})
-	if _, e := Check(context.Background(), "v0.5.1", true); e == nil || calls != 3 {
-		t.Fatal("unexpected redirect", calls, e)
+
+func testRelease(tag string, b []byte) Release {
+	return Release{Tag: tag, Size: int64(len(b)), Digest: fmt.Sprintf("%x", sha256.Sum256(b))}
+}
+
+func testManifest(t *testing.T, m distribution.Manifest) (body, sig []byte) {
+	t.Helper()
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if (Release{Tag: "v1.0.0/../../demo"}).url() != "" {
-		t.Fatal("invalid release page")
+	oldKey := distribution.UpdatePublicKey
+	distribution.UpdatePublicKey = base64.StdEncoding.EncodeToString(pub)
+	t.Cleanup(func() { distribution.UpdatePublicKey = oldKey })
+	body, err = json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body, []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, body)))
+}
+
+func serveManifest(t *testing.T, body, sig []byte) {
+	t.Helper()
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
+		u := req.URL.String()
+		if !strings.HasSuffix(u, "/"+distribution.UpdateManifestName) && !strings.HasSuffix(u, "/"+distribution.UpdateSignatureName) {
+			t.Fatalf("unexpected endpoint %s", u)
+		}
+		if strings.HasSuffix(u, distribution.UpdateSignatureName) {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(sig))}, nil
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(body))}, nil
+	})
+}
+
+func TestCheckSignedManifest(t *testing.T) {
+	apk := "io.github.xmszm.one2all-0.10.0-android-arm64.apk"
+	m := distribution.Manifest{Tag: "v0.10.0", Notes: "说明", Assets: []distribution.ManifestAsset{
+		{Name: apk, Size: 1400, Digest: strings.Repeat("a", 64)},
+		{Name: "one2all-windows-amd64.exe", Size: 1400, Digest: strings.Repeat("b", 64)},
+	}}
+	body, sig := testManifest(t, m)
+	serveManifest(t, body, sig)
+	check := func(current string, preview bool, want string) {
+		t.Helper()
+		r, err := Check(context.Background(), current, preview)
+		if err != nil || r.Tag != want {
+			t.Fatal(r, err)
+		}
+		if want != "" && (r.url() != Releases+"/download/"+want+"/"+r.filename() || r.Size != 1400) {
+			t.Fatal(r)
+		}
+	}
+	check("v0.5.0", true, "v0.10.0")
+	check("v0.10.0", true, "")
+	check("v1.0.0", true, "")
+
+	beta := distribution.Manifest{Tag: "v0.11.0", Prerelease: true, Notes: "预览", Assets: []distribution.ManifestAsset{{Name: "io.github.xmszm.one2all-0.11.0-android-arm64.apk", Size: 100, Digest: strings.Repeat("c", 64)}}}
+	body, sig = testManifest(t, beta)
+	serveManifest(t, body, sig)
+	check("v0.5.0", false, "")
+	if r, err := Check(context.Background(), "v0.5.0", true); err != nil || r.Tag != "v0.11.0" || r.Size != 100 {
+		t.Fatal(r, err)
 	}
 }
 
-func TestAPIQuotaFallback(t *testing.T) {
-	old := http.DefaultTransport
-	defer func() { http.DefaultTransport = old }()
-	calls := 0
-	http.DefaultTransport = fakeTransport(func(req *http.Request) (*http.Response, error) {
-		calls++
-		switch req.URL.String() {
-		case api:
-			return &http.Response{StatusCode: 403, Body: http.NoBody}, nil
-		case manifest:
-			raw := `[{"tag_name":"v1.0.0","prerelease":true,"assets":[{"name":"io.github.xmszm.one2all-1.0.0-android-arm64.apk","state":"uploaded","digest":"sha256:` + strings.Repeat("a", 64) + `","size":123}]}]`
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(raw))}, nil
-		default:
-			t.Fatal("unexpected endpoint")
-			return nil, errors.New("unexpected endpoint")
-		}
-	})
-	r, err := Check(context.Background(), "v0.5.0", true)
-	if err != nil || r.Tag != "v1.0.0" || calls != 2 {
-		t.Fatal(r, err, calls)
+func TestCheckRejectsTamperedManifest(t *testing.T) {
+	m := distribution.Manifest{Tag: "v0.10.0", Assets: []distribution.ManifestAsset{{Name: "io.github.xmszm.one2all-0.10.0-android-arm64.apk", Size: 100, Digest: strings.Repeat("a", 64)}}}
+	body, sig := testManifest(t, m)
+	tampered := bytes.Replace(body, []byte("v0.10.0"), []byte("v0.10.1"), 1)
+	serveManifest(t, tampered, sig)
+	if _, err := Check(context.Background(), "v0.5.0", true); err == nil {
+		t.Fatal("tampered manifest accepted")
+	}
+	if _, err := distribution.VerifyManifest(body, sig); err != nil {
+		t.Fatal(err)
 	}
 }
+
 func TestSaveVerifiedOnly(t *testing.T) {
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()

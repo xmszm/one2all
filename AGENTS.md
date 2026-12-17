@@ -40,6 +40,8 @@
 - 品牌和应用显示名始终使用全小写 `one2all`。旧版数据目录名和已有环境变量保持兼容。
 
 - 默认分支为 `master`。使用 GitHub Releases 分发版本包，勿提交构建目录、密钥或真实配对命令。
+- 推送 `vX.Y.Z` 标签由 `.github/workflows/release.yml` 自动构建、签名并发布正式版（不使用 prerelease），并更新 `updates/`、`pages/updates/` 与 `gh-pages`；电脑端可执行文件不做系统代码签名。
+- 更新清单 `update-manifest.json` 由 `core/cmd/updmanifest` 用 `ONE2ALL_UPDATE_PRIVATE_KEY` 进行 Ed25519 签名，公钥在 `core/distribution/manifest.go`；私钥、Android 发布密钥库与口令只保留在仓库外和 GitHub Actions Secrets（`ONE2ALL_KEYSTORE_BASE64`、`MYGO_ANDROID_KEYSTORE_PASSWORD`、`ONE2ALL_UPDATE_PRIVATE_KEY`），不要提交或更换。
 
 - 从 v0.8.0 起，手机、电脑、Hub 和安装脚本的发布版本保持一致；发布前核对 `core/version/version.go`、`app/mygo.json`、安装器和两份更新索引。
 

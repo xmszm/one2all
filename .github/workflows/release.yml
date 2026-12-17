@@ -1,0 +1,163 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            core/go.sum
+            node/go.sum
+            hub/go.sum
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Resolve version
+        id: version
+        run: |
+          version="$(python -c 'import json; print(json.load(open("app/mygo.json"))["version"])')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match app/mygo.json version v$version" >&2
+            exit 1
+          fi
+
+      - name: Test modules
+        run: |
+          for mod in core node hub app; do
+            echo "== $mod =="
+            (cd "$mod" && go vet ./... && go test -count=1 ./...)
+          done
+
+      - name: Check toolchain
+        working-directory: app
+        run: go tool mygo doctor
+
+      - name: Build desktop nodes, Hub and installers
+        run: python scripts/package.py nodes
+
+      - name: Verify pinned installers match generated ones
+        run: |
+          if ! git diff --quiet -- bootstrap; then
+            echo 'bootstrap/ differs from generated installers; run python scripts/package.py nodes and commit bootstrap/' >&2
+            git diff --stat -- bootstrap >&2
+            exit 1
+          fi
+
+      - name: Generate Android release metadata
+        run: python scripts/package.py android-metadata "v${{ steps.version.outputs.version }}"
+
+      - name: Verify generated Android metadata is committed
+        run: |
+          if ! git diff --quiet -- app/release_gen.go; then
+            echo 'app/release_gen.go differs from generated metadata; commit it before tagging' >&2
+            git diff --stat -- app/release_gen.go >&2
+            exit 1
+          fi
+
+      - name: Decode Android release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ONE2ALL_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64"
+          mkdir -p "$RUNNER_TEMP/one2all-signing"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/one2all-signing/one2all-release.p12"
+          chmod 600 "$RUNNER_TEMP/one2all-signing/one2all-release.p12"
+          echo "ONE2ALL_KEYSTORE=$RUNNER_TEMP/one2all-signing/one2all-release.p12" >> "$GITHUB_ENV"
+
+      - name: Build signed Android release
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MYGO_ANDROID_KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.MYGO_ANDROID_KEY_PASSWORD }}
+        run: python scripts/package.py android-release
+
+      - name: Sign update manifest
+        env:
+          ONE2ALL_UPDATE_PRIVATE_KEY: ${{ secrets.ONE2ALL_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          (cd core && go run ./cmd/updmanifest sign -dir "../dist/v$version" -tag "v$version" -changelog "../CHANGELOG.md")
+          cp "dist/v$version/update-manifest.json" updates/update-manifest.json
+          cp "dist/v$version/update-manifest.json.sig" updates/update-manifest.json.sig
+          mkdir -p pages/updates
+          cp "dist/v$version/update-manifest.json" "dist/v$version/update-manifest.json.sig" pages/updates/
+
+      - name: Verify release package contents
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          version = "${{ steps.version.outputs.version }}"
+          d = pathlib.Path("dist") / ("v" + version)
+          files = {p.name: p.stat().st_size for p in d.iterdir() if p.is_file()}
+          need = {"install.sh", "install.ps1", "install-hub.sh", "THIRD_PARTY_NOTICES.txt", "SHA256SUMS.txt",
+                  f"io.github.xmszm.one2all-{version}-android-arm64.apk", "update-manifest.json", "update-manifest.json.sig"}
+          assert need <= set(files), need - set(files)
+          assert len([n for n in files if n.startswith("one2all-hub-")]) == 4
+          assert len([n for n in files if n.startswith("one2all-") and not n.startswith("one2all-hub-") and n != "update-manifest.json"]) == 6
+          m = json.loads((d / "update-manifest.json").read_text(encoding="utf8"))
+          assert m["tag"] == "v" + version and len(m["assets"]) == len(files) - 2
+          print("checked", len(files), "files")
+          PY
+
+      - name: Publish stable GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          tag="v$version"
+          python scripts/release_notes.py "$version" > release-notes.txt
+          title="$(head -1 release-notes.txt)"
+          sed '1,2d' release-notes.txt > release-body.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$title" --notes-file release-body.md --draft
+          gh release upload "$tag" "dist/v$version"/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+      - name: Update indexes and GitHub Pages
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          tag="v$version"
+          python scripts/package.py index stable
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B master
+          git add updates pages/updates
+          if ! git diff --cached --quiet; then
+            git commit -m "Index verified $tag"
+            git push origin master
+          fi
+          git subtree push --prefix=pages origin gh-pages

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -60,19 +59,16 @@ func latestNode(items []nodeRelease) (string, nodeAsset, error) {
 	return best, asset, nil
 }
 func nodeMetadata() (string, nodeAsset, error) {
-	type candidate struct {
-		tag   string
-		asset nodeAsset
+	m, err := distribution.FetchManifest(context.Background())
+	if err != nil {
+		return "", nodeAsset{}, err
 	}
-	c, err := distribution.Metadata(context.Background(), "nodes.json", func(data []byte) (candidate, error) {
-		var items []nodeRelease
-		if json.Unmarshal(data, &items) != nil {
-			return candidate{}, errors.New("更新索引无效")
+	for _, a := range m.Assets {
+		if a.Name == assetName() {
+			return m.Tag, nodeAsset{Name: a.Name, Digest: "sha256:" + a.Digest, State: "uploaded", Size: a.Size}, nil
 		}
-		tag, a, e := latestNode(items)
-		return candidate{tag, a}, e
-	})
-	return c.tag, c.asset, err
+	}
+	return "", nodeAsset{}, errors.New("没有找到适合本机的版本")
 }
 
 // Only replace an idle executable on an explicit local update command. Leave the previous
