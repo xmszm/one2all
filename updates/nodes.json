@@ -1,44 +1,44 @@
 [
   {
-    "tag_name": "v0.8.8",
+    "tag_name": "v0.8.9",
     "draft": false,
-    "prerelease": true,
+    "prerelease": false,
     "assets": [
       {
         "name": "one2all-darwin-amd64",
         "state": "uploaded",
-        "size": 15185872,
-        "digest": "sha256:88d7eef597c2225c60d7afd50d2aae2a9e9b3e9e295cb414d9d9bd433d598cb4"
+        "size": 15185616,
+        "digest": "sha256:41857b999597bdef62b9d3ae954e277034c16d60d9d6b354611fb5237401529c"
       },
       {
         "name": "one2all-darwin-arm64",
         "state": "uploaded",
-        "size": 14152178,
-        "digest": "sha256:786c6d15888a4608a0bf921a0c1f578d9685701e31453f0450e309b873de764d"
+        "size": 14151906,
+        "digest": "sha256:119c9005c6e906d777dbb660be0749f141db1a619365694e2e8eeef7d78ef36f"
       },
       {
         "name": "one2all-linux-amd64",
         "state": "uploaded",
-        "size": 14799008,
-        "digest": "sha256:9ea156a46087ff8c8362db7854c97d962f685d7fb6751302eea7db66689126fb"
+        "size": 14794912,
+        "digest": "sha256:be1df88aaffc5b265a020df259485fc8a049bb53419f6b4b507e4b1e18b0a757"
       },
       {
         "name": "one2all-linux-arm64",
         "state": "uploaded",
         "size": 13697184,
-        "digest": "sha256:ac025c33cbbcc888ea6e58d35f32b2d16e6d865f83798d87b6aeb9e383f378a5"
+        "digest": "sha256:344fa288e7dd441eee3c55326586748d5b0413690af450260b4b378edd964e21"
       },
       {
         "name": "one2all-windows-amd64.exe",
         "state": "uploaded",
-        "size": 15190528,
-        "digest": "sha256:e641ca062bc4e5bc10bd8880f6b65efae6c5c5b174adc0a3ec1dbe3ecd5dadd1"
+        "size": 15188992,
+        "digest": "sha256:d336bce71582d55223c48a11d20eea1ce79d946cfd1cf5110cce65a093df5019"
       },
       {
         "name": "one2all-windows-arm64.exe",
         "state": "uploaded",
-        "size": 13832192,
-        "digest": "sha256:b915c913e3dddc27b178a8366333c18f5a047491129a94d50b60c00fbb837718"
+        "size": 13831168,
+        "digest": "sha256:2f23fc91ca33dad26619c044204192ee1e231b0f2498bafbfd941311c9712827"
       }
     ]
   }

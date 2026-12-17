@@ -1,5 +1,19 @@
 [
   {
+    "tag_name": "v0.8.9",
+    "draft": false,
+    "prerelease": false,
+    "body": "- 手机端设置中的「接收预览版」开关已移除，只检查并安装正式版。\n- 应用与电脑端的更新改为校验 Ed25519 签名的更新清单，拒绝被篡改的版本信息与安装包。\n- 发布改为 GitHub Actions 自动构建、签名并发布正式版，电脑端可执行文件不做系统代码签名。",
+    "assets": [
+      {
+        "name": "io.github.xmszm.one2all-0.8.9-android-arm64.apk",
+        "state": "uploaded",
+        "size": 26027108,
+        "digest": "sha256:5e09a340ed310283bce8c7c5dd64b0b9bff29a04256f4619d58d90b70697b76d"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.8.8",
     "draft": false,
     "prerelease": true,

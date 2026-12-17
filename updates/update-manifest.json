@@ -1,0 +1,87 @@
+{
+  "tag": "v0.8.9",
+  "prerelease": false,
+  "notes": "- 手机端设置中的「接收预览版」开关已移除，只检查并安装正式版。\n- 应用与电脑端的更新改为校验 Ed25519 签名的更新清单，拒绝被篡改的版本信息与安装包。\n- 发布改为 GitHub Actions 自动构建、签名并发布正式版，电脑端可执行文件不做系统代码签名。",
+  "assets": [
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 1342,
+      "sha256": "7d496404ab371c4af3bf7c447a10d407d9b1031d447a948529b9fd57b20279eb"
+    },
+    {
+      "name": "THIRD_PARTY_NOTICES.txt",
+      "size": 126584,
+      "sha256": "966f48837466e3b78d10d6e33351c3468a5caa401a8d72b450896dea7e9ee564"
+    },
+    {
+      "name": "install-hub.sh",
+      "size": 4609,
+      "sha256": "f596ffd577829afec26ba7f878399cb54ace9b1743aed31bc087f284f7d1d07a"
+    },
+    {
+      "name": "install.ps1",
+      "size": 1834,
+      "sha256": "cd0b845897a9e61a6e9cda4b542f48c6795e9bbbb3c594f92da022d324170f99"
+    },
+    {
+      "name": "install.sh",
+      "size": 1766,
+      "sha256": "9366dfef2e022693d17f651ae4d3bd0155a720ab49bfeccbff2816bc453b9931"
+    },
+    {
+      "name": "io.github.xmszm.one2all-0.8.9-android-arm64.apk",
+      "size": 26027108,
+      "sha256": "5e09a340ed310283bce8c7c5dd64b0b9bff29a04256f4619d58d90b70697b76d"
+    },
+    {
+      "name": "one2all-darwin-amd64",
+      "size": 15185616,
+      "sha256": "41857b999597bdef62b9d3ae954e277034c16d60d9d6b354611fb5237401529c"
+    },
+    {
+      "name": "one2all-darwin-arm64",
+      "size": 14151906,
+      "sha256": "119c9005c6e906d777dbb660be0749f141db1a619365694e2e8eeef7d78ef36f"
+    },
+    {
+      "name": "one2all-hub-linux-amd64",
+      "size": 8822944,
+      "sha256": "3cf88135b748ebec802da966e036b472d29426faefe11f5b539fe35fe516064f"
+    },
+    {
+      "name": "one2all-hub-linux-arm64",
+      "size": 8192160,
+      "sha256": "8f1e325d4aceb18b4883e995ad05ac84f50678c24be5442bcd3a6f7a250fc624"
+    },
+    {
+      "name": "one2all-hub-windows-amd64.exe",
+      "size": 9062912,
+      "sha256": "c1ec881cf52edcdd173663775dd742baddb7e705fcccbf530bc402c117c58e4b"
+    },
+    {
+      "name": "one2all-hub-windows-arm64.exe",
+      "size": 8256512,
+      "sha256": "83edb8afedc8c354d394735760fb4da4ff5630e5164455205d2b5d6fbc4bcd2c"
+    },
+    {
+      "name": "one2all-linux-amd64",
+      "size": 14794912,
+      "sha256": "be1df88aaffc5b265a020df259485fc8a049bb53419f6b4b507e4b1e18b0a757"
+    },
+    {
+      "name": "one2all-linux-arm64",
+      "size": 13697184,
+      "sha256": "344fa288e7dd441eee3c55326586748d5b0413690af450260b4b378edd964e21"
+    },
+    {
+      "name": "one2all-windows-amd64.exe",
+      "size": 15188992,
+      "sha256": "d336bce71582d55223c48a11d20eea1ce79d946cfd1cf5110cce65a093df5019"
+    },
+    {
+      "name": "one2all-windows-arm64.exe",
+      "size": 13831168,
+      "sha256": "2f23fc91ca33dad26619c044204192ee1e231b0f2498bafbfd941311c9712827"
+    }
+  ]
+}
